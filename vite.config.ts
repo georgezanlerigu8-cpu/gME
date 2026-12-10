@@ -34,7 +34,7 @@ export default defineConfig({
       },
       workbox: {
         // Cache the whole app, including the Lincoln hill data, so it works with no signal.
-        globPatterns: ['**/*.{js,css,html,png,jpg,svg,json,bin,webmanifest}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,jpg,svg,json,bin,webmanifest}'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         // Workbox skips files over 2 MB by default; the road map can be bigger.

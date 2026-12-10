@@ -82,6 +82,7 @@ export function App() {
           <ActiveRide
             view={view}
             bike={data.bike}
+            grid={grid}
             onGear={(g: Gear) => session.current?.setGear(g)}
             onEnd={endRide}
           />

@@ -43,7 +43,7 @@ function clampedHeight(grid: ElevationGrid, e: number, n: number): number {
  * corners and blended across the tile: over a few kilometres the error from that
  * is far smaller than the 50 m height cells.
  */
-export function demTile(grid: ElevationGrid, z: number, x: number, y: number): Uint8ClampedArray {
+export function demTile(grid: ElevationGrid, z: number, x: number, y: number): Uint8ClampedArray<ArrayBuffer> {
   const S = DEM_TILE_SIZE;
   const corner = (dx: number, dy: number) => {
     const ll = tileToLonLat(x + dx, y + dy, z);

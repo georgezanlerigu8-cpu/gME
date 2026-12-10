@@ -1,12 +1,12 @@
 import type { RideView } from './rideSession';
 
-/** Plain-English warnings for the ride screen. The dial keeps working whatever these say. */
+/** Plain-English warnings for the ride screen. The gear card keeps working whatever these say. */
 export function rideBanners(v: RideView): string[] {
   const out: string[] = [];
   if (v.wake === 'unsupported' || v.wake === 'failed') {
     out.push('Your screen may lock and stop GPS. Set Auto-Lock to Never while riding (Settings → Display & Brightness).');
   }
-  if (!v.speechOk) out.push("Spoken tips aren't available on this phone. Glance at the dial instead.");
+  if (!v.speechOk) out.push("Spoken tips aren't available on this phone. Glance at the gear card instead.");
   if (v.gpsError === 'denied') {
     out.push('Location is off for this app. Turn it on in Settings → Privacy & Security → Location Services → Safari Websites.');
   } else if (v.gpsError === 'unsupported') {

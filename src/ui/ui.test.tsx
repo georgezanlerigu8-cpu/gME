@@ -12,6 +12,8 @@ import { defaultAppData } from '../core/appData';
 
 afterEach(cleanup);
 
+const noMap = () => <div data-testid="map" />;
+
 const baseView: RideView = {
   gear: { left: 2, right: 4 },
   output: null,
@@ -36,10 +38,10 @@ describe('ride banners', () => {
     }
   });
 
-  it('warns when speech is unavailable but keeps the dial', () => {
-    render(<ActiveRide view={{ ...baseView, speechOk: false }} bike={DEFAULT_BIKE} onGear={vi.fn()} onEnd={vi.fn()} />);
+  it('warns when speech is unavailable but keeps the gear card', () => {
+    render(<ActiveRide view={{ ...baseView, speechOk: false }} bike={DEFAULT_BIKE} grid={null} onGear={vi.fn()} onEnd={vi.fn()} renderMap={noMap} />);
     expect(screen.getByRole('status').textContent).toMatch(/Spoken tips aren't available/);
-    expect(screen.getByRole('img', { name: /Current gear left 2, right 4/ })).toBeTruthy();
+    expect(screen.getByLabelText(/Current gear left 2, right 4/)).toBeTruthy();
   });
 
   it('warns when off the Lincoln map, location is denied, or hill data is missing', () => {
@@ -52,6 +54,36 @@ describe('ride banners', () => {
     expect(b.join(' ')).toMatch(/Location is off/);
     expect(b.join(' ')).toMatch(/Hill data didn't load/);
     expect(b.join(' ')).toMatch(/outside the Lincoln map/);
+  });
+});
+
+describe('ride screen with map', () => {
+  const props = { bike: DEFAULT_BIKE, grid: null, onGear: vi.fn(), onEnd: vi.fn(), renderMap: noMap };
+
+  it('puts the map behind a gear card showing the gear as "L2 · R4"', () => {
+    render(<ActiveRide view={baseView} {...props} />);
+    expect(screen.getByTestId('map')).toBeTruthy();
+    expect(screen.getByText('L2 · R4')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /Current gear/ })).toBeNull(); // the old dial is gone
+  });
+
+  it('says what is coming and names the next gear for VoiceOver', () => {
+    const view: RideView = {
+      ...baseView,
+      gear: { left: 1, right: 1 },
+      output: { status: 'ok', upcoming: { gear: { left: 1, right: 1 }, distanceM: 64, kind: 'climb' } },
+    };
+    render(<ActiveRide view={view} {...props} />);
+    expect(screen.getByText('Hill in 60 m: left 1, right 1')).toBeTruthy();
+    expect(screen.getByLabelText('Current gear left 1, right 1')).toBeTruthy();
+  });
+
+  it('keeps both ride buttons and shows the map credits', () => {
+    render(<ActiveRide view={baseView} {...props} />);
+    expect(screen.getByRole('button', { name: "I'm in a different gear" })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End ride' })).toBeTruthy();
+    expect(screen.getByText(/© OpenStreetMap contributors/)).toBeTruthy();
+    expect(screen.getByText(/Contains OS data © Crown copyright and database right/)).toBeTruthy();
   });
 });
 
