@@ -179,4 +179,12 @@ describe('GearCoach position output', () => {
     expect(c.update(fix(497300, 0)).point?.e).toBeCloseTo(497300, 0);
     expect(c.update(fix(497310, 3000, { accuracyM: 99 })).point).toBeUndefined();
   });
+
+  it('reports the direction of travel on the grid, for turning the map', () => {
+    const c = coach();
+    const out = c.update(fix(497300, 0, { headingDeg: null }));
+    expect(out.bearingDeg).toBeUndefined();
+    const moved = c.update(fix(497320, 5000, { headingDeg: null }));
+    expect(moved.bearingDeg).toBeCloseTo(90, 0);
+  });
 });

@@ -28,6 +28,8 @@ export interface CoachOutput {
   speedKmh?: number;
   /** Accepted position on the grid (not set for bad or off-map readings). */
   point?: GridPoint;
+  /** Direction of travel on the grid, degrees (for turning the map). */
+  bearingDeg?: number;
   /** Next 250 m of hill, for the Hill Ahead strip. */
   profile?: ProfileSample[];
   /** A coming gear change, for highlighting the dial. */
@@ -119,12 +121,12 @@ export class GearCoach {
     if (bearing === null) return { status: 'noHeading', speedKmh, point: p };
 
     const profile = profileAhead(this.opts.grid, p, bearing);
-    if (!profile) return { status: 'noData', speedKmh, point: p };
+    if (!profile) return { status: 'noData', speedKmh, point: p, bearingDeg: bearing };
 
     // Rule 1: stopped or walking — show the hill, say nothing.
-    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile, point: p };
+    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile, point: p, bearingDeg: bearing };
 
-    const out: CoachOutput = { status: 'ok', speedKmh, profile, point: p };
+    const out: CoachOutput = { status: 'ok', speedKmh, profile, point: p, bearingDeg: bearing };
     const { bike, speeds } = this.opts;
 
     // Coach for what's coming if it's within the warning distance, otherwise for the ground here.
