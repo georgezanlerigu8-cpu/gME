@@ -220,3 +220,18 @@ select {
     transition-duration: 1ms !important;
   }
 }
+
+/* Flex children must be allowed to shrink, or inputs push the page wider than the phone. */
+.grow,
+.field {
+  min-width: 0;
+}
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
+}
+html,
+body {
+  overflow-x: hidden;
+}

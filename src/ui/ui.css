@@ -459,3 +459,12 @@
   font-size: 17px;
   font-weight: 600;
 }
+.gauge-idle {
+  opacity: 0.25;
+}
+.gauge-prompt {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-2);
+  letter-spacing: 0;
+}
