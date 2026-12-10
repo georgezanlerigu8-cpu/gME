@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "data:elevation": "node --experimental-strip-types scripts/buildElevation.ts"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
