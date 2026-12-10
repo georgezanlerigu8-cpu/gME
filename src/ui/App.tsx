@@ -92,6 +92,7 @@ export function App() {
             view={view}
             bike={data.bike}
             grid={grid}
+            batterySaver={data.settings.batterySaver}
             onGear={(g: Gear) => session.current?.setGear(g)}
             onEnd={endRide}
           />

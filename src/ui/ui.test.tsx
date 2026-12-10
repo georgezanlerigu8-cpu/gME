@@ -87,6 +87,36 @@ describe('ride screen with map', () => {
   });
 });
 
+describe('battery saver', () => {
+  it('is a switch on the Me screen that saves the choice', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    const sw = screen.getByRole('switch', { name: /Battery saver/ });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(sw);
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ settings: { batterySaver: true } }));
+  });
+
+  it('is handed to the ride map', () => {
+    const seen: boolean[] = [];
+    render(
+      <ActiveRide
+        view={baseView}
+        bike={DEFAULT_BIKE}
+        grid={null}
+        batterySaver
+        onGear={vi.fn()}
+        onEnd={vi.fn()}
+        renderMap={(m) => {
+          seen.push(m.batterySaver);
+          return <div />;
+        }}
+      />,
+    );
+    expect(seen.at(-1)).toBe(true);
+  });
+});
+
 describe('gear sheet', () => {
   it('locks cross-chained gears and marks the current one', () => {
     const pick = vi.fn();

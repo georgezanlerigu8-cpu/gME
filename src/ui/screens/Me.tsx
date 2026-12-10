@@ -362,6 +362,37 @@ function DataPanel({ data, onChange }: Props) {
   );
 }
 
+function RideSettings({ data, onChange }: Props) {
+  const on = data.settings.batterySaver;
+  return (
+    <section class="glass card stack" aria-labelledby="settings-title">
+      <h2 id="settings-title" class="t-heading">
+        Ride map
+      </h2>
+      <div class="row setting-row">
+        <div class="grow">
+          <p id="saver-label" style={{ margin: 0 }}>
+            Battery saver
+          </p>
+          <p id="saver-help" class="t-caption" style={{ margin: 0 }}>
+            Flat map instead of 3D, and fewer redraws. Gear tips work the same.
+          </p>
+        </div>
+        <button
+          class="switch"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby="saver-label"
+          aria-describedby="saver-help"
+          onClick={() => onChange({ ...data, settings: { ...data.settings, batterySaver: !on } })}
+        >
+          <span class="switch-knob" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function About() {
   return (
     <section class="glass card stack" aria-labelledby="about-title">
@@ -390,6 +421,7 @@ export function Me(props: Props) {
       <BikeSetupPanel {...props} />
       <GearGuide data={props.data} />
       <HomePanel {...props} />
+      <RideSettings {...props} />
       <DataPanel {...props} />
       <About />
     </main>

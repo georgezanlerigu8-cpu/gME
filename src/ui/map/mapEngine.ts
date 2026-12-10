@@ -42,6 +42,7 @@ export interface RideMapOptions {
 const CATHEDRAL: GridPoint = { e: 497807, n: 371807 };
 const PITCH_3D = 60;
 const ZOOM = 16.6;
+const SAVER_GAP_MS = 2000;
 
 let demGrid: ElevationGrid | null = null;
 let protocolReady = false;
@@ -87,6 +88,7 @@ export function createRideMap(container: HTMLElement, opts: RideMapOptions): Rid
   let loaded = false;
   let pending: RideMapView | null = null;
   let saver = false;
+  let lastMoveAt = -Infinity;
 
   const source = (id: string) => map.getSource(id) as GeoJSONSource | undefined;
 
@@ -126,8 +128,15 @@ export function createRideMap(container: HTMLElement, opts: RideMapOptions): Rid
 
   return {
     show(v) {
-      if (loaded) apply(v);
-      else pending = v;
+      if (!loaded) {
+        pending = v;
+        return;
+      }
+      // Battery saver: move the map at most every 2 s (GPS sends about one reading a second).
+      const now = performance.now();
+      if (v.batterySaver && v.batterySaver === saver && now - lastMoveAt < SAVER_GAP_MS) return;
+      lastMoveAt = now;
+      apply(v);
     },
     resize() {
       map.resize();

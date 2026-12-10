@@ -81,3 +81,27 @@ describe('Crossfire 2 defaults', () => {
     expect(d.profile.tyreMaxPsi).toBe(80);
   });
 });
+
+describe('ride settings', () => {
+  it('starts with battery saver off', () => {
+    expect(defaultAppData().settings).toEqual({ batterySaver: false });
+  });
+
+  it('round-trips battery saver', () => {
+    const d = defaultAppData();
+    d.settings.batterySaver = true;
+    expect(importJson(exportJson(d)).settings.batterySaver).toBe(true);
+  });
+
+  it('reads older files with no settings as battery saver off', () => {
+    const raw = JSON.parse(exportJson(defaultAppData()));
+    delete raw.settings;
+    expect(importJson(JSON.stringify(raw)).settings).toEqual({ batterySaver: false });
+  });
+
+  it('rejects a broken battery saver setting', () => {
+    const raw = JSON.parse(exportJson(defaultAppData()));
+    raw.settings = { batterySaver: 'yes' };
+    expect(() => importJson(JSON.stringify(raw))).toThrow(/battery/i);
+  });
+});

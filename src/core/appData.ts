@@ -25,9 +25,15 @@ export interface RideRecord {
   climbM: number;
 }
 
+export interface Settings {
+  /** Flat map that redraws less often, to make the battery last longer on long rides. */
+  batterySaver: boolean;
+}
+
 export interface AppData {
   schemaVersion: typeof SCHEMA_VERSION;
   profile: Profile;
+  settings: Settings;
   bike: BikeSetup;
   home: HomeLocation | null;
   rides: RideRecord[];
@@ -38,6 +44,7 @@ export function defaultAppData(): AppData {
     schemaVersion: SCHEMA_VERSION,
     // Listed range for a Kenda 700×40c hybrid tyre — the rider should check their own sidewall.
     profile: { riderKg: null, tyreMinPsi: 40, tyreMaxPsi: 65, tyreRangeChecked: false },
+    settings: { batterySaver: false },
     bike: structuredClone(DEFAULT_BIKE),
     home: null,
     rides: [],
@@ -64,13 +71,17 @@ export function importJson(text: string): AppData {
   if (raw.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`Unsupported export version: ${String(raw.schemaVersion)}.`);
   }
-  const { profile, bike, home, rides } = raw;
+  const { profile, bike, home, rides, settings } = raw;
   if (!isObj(profile) || !isNum(profile.tyreMinPsi) || !isNum(profile.tyreMaxPsi)) {
     throw new Error('The profile section is missing or broken.');
   }
   if (!(profile.riderKg === null || isNum(profile.riderKg))) throw new Error('Rider weight is broken.');
   if (!(profile.tyreRangeChecked === undefined || typeof profile.tyreRangeChecked === 'boolean')) {
     throw new Error('The tyre range setting is broken.');
+  }
+  // Files from before Stage 2 have no settings: read them as the defaults.
+  if (!(settings === undefined || (isObj(settings) && typeof settings.batterySaver === 'boolean'))) {
+    throw new Error('The battery saver setting is broken.');
   }
   if (
     !isObj(bike) ||
@@ -106,6 +117,7 @@ export function importJson(text: string): AppData {
       tyreMaxPsi: profile.tyreMaxPsi,
       tyreRangeChecked: profile.tyreRangeChecked ?? false,
     },
+    settings: { batterySaver: settings === undefined ? false : (settings.batterySaver as boolean) },
     bike: { front: bike.front, rear: bike.rear, wheelCircumferenceM: bike.wheelCircumferenceM, verified: bike.verified },
     home: home === null ? null : { lat: home.lat as number, lon: home.lon as number },
     rides: cleanRides,

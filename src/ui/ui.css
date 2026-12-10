@@ -567,3 +567,55 @@
 .btn-secondary[aria-pressed='true']::before {
   content: '✓ ';
 }
+
+/* On/off switch (Me → Ride map) */
+.setting-row {
+  align-items: center;
+  gap: var(--s3);
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 999px;
+  background: var(--text-2);
+}
+.switch[aria-checked='true']::before {
+  background: var(--accent-text);
+}
+.switch-knob {
+  position: absolute;
+  top: 9px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  /* Same colour as the card, so the knob stands out from the track as much as the track does from the card. */
+  background: var(--surface-solid);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.switch[aria-checked='true'] .switch-knob {
+  transform: translateX(32px);
+}
+.switch:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::before,
+  .switch-knob {
+    transition: none;
+  }
+}
