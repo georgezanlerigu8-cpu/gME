@@ -158,3 +158,11 @@ describe('GearCoach', () => {
     expect(c.update(fix(497502, 5000, { speedMps: null })).status).toBe('stopped');
   });
 });
+
+describe('GearCoach position output', () => {
+  it('reports the accepted grid position, but not for bad readings', () => {
+    const c = coach();
+    expect(c.update(fix(497300, 0)).point?.e).toBeCloseTo(497300, 0);
+    expect(c.update(fix(497310, 3000, { accuracyM: 99 })).point).toBeUndefined();
+  });
+});
