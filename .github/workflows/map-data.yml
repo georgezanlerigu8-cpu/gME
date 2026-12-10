@@ -1,0 +1,65 @@
+# Builds the Lincoln road map from OpenStreetMap and commits it to the branch.
+# Runs here because the OpenStreetMap download site can't be reached from the build sandbox.
+# Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL).
+name: Map data
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - scripts/buildRoads.ts
+      - scripts/roadsLib.ts
+      - src/core/roadData.ts
+      - .github/workflows/map-data.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: map-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Download Lincolnshire from Geofabrik
+        run: |
+          mkdir -p data-raw
+          curl -fSL --retry 3 -o data-raw/lincolnshire.osm.pbf \
+            https://download.geofabrik.de/europe/united-kingdom/england/lincolnshire-latest.osm.pbf
+          ls -l data-raw
+      - name: Cut out the Lincoln box
+        run: |
+          BBOX=$(node --experimental-strip-types --no-warnings scripts/buildRoads.ts bbox)
+          echo "Box: $BBOX"
+          osmium extract -s smart -b "$BBOX" data-raw/lincolnshire.osm.pbf -o data-raw/lincoln.osm.pbf -O
+          osmium tags-filter data-raw/lincoln.osm.pbf w/highway -o data-raw/highways.osm.pbf -O
+          osmium add-locations-to-ways data-raw/highways.osm.pbf -f opl -o data-raw/highways.opl -O
+          osmium tags-filter data-raw/lincoln.osm.pbf \
+            nwr/natural=water,wood nwr/waterway=riverbank,river,canal,dock \
+            nwr/landuse=reservoir,basin,forest,grass,recreation_ground,cemetery,meadow \
+            nwr/leisure=park,nature_reserve,common \
+            -o data-raw/areas.osm.pbf -O
+          osmium export data-raw/areas.osm.pbf -f geojsonseq -o data-raw/areas.geojsonseq -O
+      - name: Build and check the road file
+        run: node --experimental-strip-types --no-warnings scripts/buildRoads.ts data-raw/highways.opl data-raw/areas.geojsonseq public/data/roads.json
+      - run: npm test
+      - name: Commit the road file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/roads.json
+          if git diff --cached --quiet; then echo "Road data unchanged"; exit 0; fi
+          git commit -m "Update Lincoln road data from OpenStreetMap"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
