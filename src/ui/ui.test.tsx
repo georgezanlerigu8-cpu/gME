@@ -1,0 +1,138 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
+import { GearSheet } from './components/GearSheet';
+import { GearDial } from './components/GearDial';
+import { TyreGauge } from './components/TyreGauge';
+import { ActiveRide, formatDuration } from './screens/Ride';
+import { Me } from './screens/Me';
+import { rideBanners } from './rideBanners';
+import type { RideView } from './rideSession';
+import { DEFAULT_BIKE } from '../core/gears';
+import { defaultAppData } from '../core/appData';
+
+afterEach(cleanup);
+
+const baseView: RideView = {
+  gear: { left: 2, right: 4 },
+  output: null,
+  lastSaid: null,
+  wake: 'on',
+  speechOk: true,
+  gpsError: null,
+  hillDataOk: true,
+  elapsedS: 0,
+  distanceM: 0,
+  climbM: 0,
+};
+
+describe('ride banners', () => {
+  it('shows nothing when everything works', () => {
+    expect(rideBanners(baseView)).toEqual([]);
+  });
+
+  it('tells the rider to set Auto-Lock to Never when wake lock fails', () => {
+    for (const wake of ['failed', 'unsupported'] as const) {
+      expect(rideBanners({ ...baseView, wake })[0]).toMatch(/Auto-Lock to Never.*Display & Brightness/);
+    }
+  });
+
+  it('warns when speech is unavailable but keeps the dial', () => {
+    render(<ActiveRide view={{ ...baseView, speechOk: false }} bike={DEFAULT_BIKE} onGear={vi.fn()} onEnd={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toMatch(/Spoken tips aren't available/);
+    expect(screen.getByRole('img', { name: /Current gear left 2, right 4/ })).toBeTruthy();
+  });
+
+  it('warns when off the Lincoln map, location is denied, or hill data is missing', () => {
+    const b = rideBanners({
+      ...baseView,
+      gpsError: 'denied',
+      hillDataOk: false,
+      output: { status: 'offMap' },
+    });
+    expect(b.join(' ')).toMatch(/Location is off/);
+    expect(b.join(' ')).toMatch(/Hill data didn't load/);
+    expect(b.join(' ')).toMatch(/outside the Lincoln map/);
+  });
+});
+
+describe('gear sheet', () => {
+  it('locks cross-chained gears and marks the current one', () => {
+    const pick = vi.fn();
+    render(<GearSheet bike={DEFAULT_BIKE} current={{ left: 2, right: 4 }} onPick={pick} onClose={vi.fn()} />);
+    const locked = screen.getAllByRole('button', { name: /avoid, chain is crossed/ });
+    expect(locked).toHaveLength(4);
+    for (const b of locked) expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Left 2, right 4', pressed: true })).toBeTruthy();
+  });
+
+  it('picks a gear on tap and ignores locked tiles', () => {
+    const pick = vi.fn();
+    render(<GearSheet bike={DEFAULT_BIKE} current={{ left: 2, right: 4 }} onPick={pick} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Left 1, right 3' }));
+    expect(pick).toHaveBeenCalledWith({ left: 1, right: 3 });
+    fireEvent.click(screen.getByRole('button', { name: /Left 1, right 8: avoid/ }));
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('gear dial', () => {
+  it('describes the current and coming gear for VoiceOver', () => {
+    render(<GearDial gear={{ left: 2, right: 5 }} rearCount={8} frontCount={3} target={{ gear: { left: 1, right: 3 }, kind: 'climb' }} />);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      'Current gear left 2, right 5. Coming up: left 1, right 3.',
+    );
+  });
+});
+
+describe('tyre check', () => {
+  it('shows the gauge result', () => {
+    render(<TyreGauge psi={55} minPsi={40} maxPsi={70} />);
+    expect(screen.getByText('Pump to 55 PSI')).toBeTruthy();
+  });
+
+  it('works out 55 PSI dry and 50 PSI wet for an 80 kg rider on the Me screen', () => {
+    const data = defaultAppData();
+    data.profile.riderKg = 80;
+    render(<Me data={data} onChange={vi.fn()} />);
+    expect(screen.getByText('Pump to 55 PSI')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /wet/i }));
+    expect(screen.getByText('Pump to 50 PSI')).toBeTruthy();
+  });
+
+  it('asks for weight before giving a pressure', () => {
+    render(<Me data={defaultAppData()} onChange={vi.fn()} />);
+    expect(screen.getByText('Enter your weight to see a pressure')).toBeTruthy();
+  });
+});
+
+describe('bike setup', () => {
+  it('shows the typical-values warning until checked', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    expect(screen.getByText('Typical values — please check')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: "I've checked these numbers" }));
+    expect(onChange.mock.calls[0]![0].bike.verified).toBe(true);
+  });
+
+  it('flips the rear numbering when right 8 is the easy end', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Right 8' }));
+    expect(onChange.mock.calls[0]![0].bike.rear).toEqual([11, 14, 16, 18, 21, 24, 28, 32]);
+  });
+});
+
+describe('About', () => {
+  it('shows the OS and OpenStreetMap attributions', () => {
+    render(<Me data={defaultAppData()} onChange={vi.fn()} />);
+    expect(screen.getByText(/Contains OS data © Crown copyright and database right/)).toBeTruthy();
+    expect(screen.getByText('© OpenStreetMap contributors')).toBeTruthy();
+  });
+});
+
+describe('formatDuration', () => {
+  it('formats minutes and hours', () => {
+    expect(formatDuration(65)).toBe('1:05');
+    expect(formatDuration(3725)).toBe('1:02:05');
+  });
+});

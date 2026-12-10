@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { type AppData, type RideRecord, defaultAppData } from '../core/appData';
+import type { ElevationGrid } from '../core/elevation';
+import type { Gear } from '../core/gears';
+import { BEGINNER_SPEEDS_KMH } from '../core/slope';
+import { loadData, saveData } from '../platform/storage';
+import { loadElevation } from '../platform/elevationData';
+import { Speaker } from '../platform/speech';
+import { ScreenKeeper } from '../platform/wakeLock';
+import { watchGps } from '../platform/gps';
+import { RideSession, type RideView } from './rideSession';
+import { HomeIcon, RideIcon, RidesIcon, SpotsIcon, MeIcon } from '../design/icons';
+import { Home } from './screens/Home';
+import { ActiveRide, RideDone, RideReady } from './screens/Ride';
+import { ComingSoon } from './screens/ComingSoon';
+import { Me } from './screens/Me';
+
+type Tab = 'home' | 'ride' | 'rides' | 'spots' | 'me';
+
+const TABS: { id: Tab; label: string; Icon: typeof HomeIcon }[] = [
+  { id: 'home', label: 'Home', Icon: HomeIcon },
+  { id: 'ride', label: 'Ride', Icon: RideIcon },
+  { id: 'rides', label: 'Rides', Icon: RidesIcon },
+  { id: 'spots', label: 'Spots', Icon: SpotsIcon },
+  { id: 'me', label: 'Me', Icon: MeIcon },
+];
+
+export function App() {
+  const [tab, setTab] = useState<Tab>('home');
+  const [data, setData] = useState<AppData>(defaultAppData);
+  const [grid, setGrid] = useState<ElevationGrid | null>(null);
+  const [view, setView] = useState<RideView | null>(null);
+  const [finished, setFinished] = useState<RideRecord | null>(null);
+  const session = useRef<RideSession | null>(null);
+
+  useEffect(() => {
+    void loadData().then(setData);
+    loadElevation().then(setGrid, () => setGrid(null));
+  }, []);
+
+  const update = (d: AppData) => {
+    setData(d);
+    void saveData(d);
+  };
+
+  // Runs inside the tap handler so iOS lets the app speak.
+  const startRide = () => {
+    const s = new RideSession(
+      { speaker: new Speaker(), keeper: new ScreenKeeper(), watch: (f, e) => watchGps(f, e), now: () => Date.now() },
+      grid,
+      data.bike,
+      BEGINNER_SPEEDS_KMH,
+    );
+    s.onChange = setView;
+    session.current = s;
+    setFinished(null);
+    setTab('ride');
+    s.start();
+    setView(s.view);
+  };
+
+  const endRide = () => {
+    const s = session.current;
+    if (!s) return;
+    const ride = s.finish();
+    session.current = null;
+    setView(null);
+    // Ignore accidental taps: rides under 30 s aren't saved.
+    if (ride.durationS >= 30) {
+      update({ ...data, rides: [...data.rides, ride] });
+      setFinished(ride);
+    }
+  };
+
+  const riding = view !== null;
+
+  return (
+    <>
+      {tab === 'home' && <Home data={data} now={new Date()} onStartRide={startRide} onOpenMe={() => setTab('me')} />}
+      {tab === 'ride' &&
+        (riding ? (
+          <ActiveRide
+            view={view}
+            bike={data.bike}
+            onGear={(g: Gear) => session.current?.setGear(g)}
+            onEnd={endRide}
+          />
+        ) : finished ? (
+          <RideDone ride={finished} onDone={() => { setFinished(null); setTab('home'); }} />
+        ) : (
+          <RideReady onStart={startRide} hillDataReady={grid !== null} />
+        ))}
+      {tab === 'rides' && (
+        <ComingSoon
+          title="Rides"
+          body="A ladder of Lincoln rides from your home, easiest first. Finish one comfortably to unlock the next."
+        />
+      )}
+      {tab === 'spots' && (
+        <ComingSoon
+          title="Spots"
+          body="The nicest places to cycle in Lincoln, like the Water Rail Way and the Fossdyke towpath, with what each is like to ride."
+        />
+      )}
+      {tab === 'me' && <Me data={data} onChange={update} />}
+
+      {!riding && (
+        <nav class="tabbar glass" aria-label="Main">
+          {TABS.map(({ id, label, Icon }) => (
+            <button key={id} class="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <Icon filled={tab === id} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+}
