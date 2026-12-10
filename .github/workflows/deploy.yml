@@ -1,0 +1,55 @@
+name: Deploy to GitHub Pages
+
+# Publishes the app from the main branch. Builds the Lincoln hill data from
+# Ordnance Survey OS Terrain 50 first; the deploy stops if the sanity checks fail.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # The OS download is ~160 MB, so keep it between runs. Bump v1 to fetch a fresh copy.
+      - uses: actions/cache@v4
+        with:
+          path: data-raw/terr50_gagg_gb.zip
+          key: os-terrain50-v1
+      - name: Build Lincoln hill data (with Cathedral/Brayford sanity checks)
+        run: npm run data:elevation
+
+      - name: Build app
+        run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
