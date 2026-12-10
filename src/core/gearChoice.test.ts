@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_BIKE, isCrossChained } from './gears';
-import { targetMetresPerTurn, bestGear, recommendGear, TARGET_CADENCE_RPM } from './gearChoice';
+import { targetMetresPerTurn, bestGear, recommendGear, gearGuide, TARGET_CADENCE_RPM } from './gearChoice';
 import { BEGINNER_SPEEDS_KMH, SLOPE_BANDS } from './slope';
 
 describe('targetMetresPerTurn', () => {
@@ -13,7 +13,7 @@ describe('targetMetresPerTurn', () => {
 
 describe('bestGear', () => {
   it('stays on the current front ring when a gear there is within 15%', () => {
-    // flat target 3.81 m; left 2 right 4 = 3.945 m (3.5% off) beats switching to left 1 right 6.
+    // flat target 3.81 m; left 2 right 4 = 2.2 × 38 / 21 = 3.981 m (4.5% off) beats left 1 right 6 (4.107 m).
     expect(bestGear(DEFAULT_BIKE, targetMetresPerTurn(16), 2)).toEqual({ left: 2, right: 4 });
   });
 
@@ -23,6 +23,7 @@ describe('bestGear', () => {
   });
 
   it('picks the closest gear overall with no current ring', () => {
+    // moderate target 2.143 m; left 1 right 2 = 2.2 × 28 / 28 = 2.2 m (2.7% off)
     expect(bestGear(DEFAULT_BIKE, targetMetresPerTurn(9))).toEqual({ left: 1, right: 2 });
   });
 
@@ -44,16 +45,29 @@ describe('recommendGear', () => {
   });
 
   it('keeps the current gear when the better gear is within 8%', () => {
-    // flat best from left 2 is right 4 (3.945 m); current right 5 is 4.60 m → 16.7% apart → change
-    // but current right 4 → no change
+    // flat best from left 2 is right 4 (3.981 m), which is the current gear → no change
     const r = recommendGear(DEFAULT_BIKE, 'flat', { left: 2, right: 4 }, BEGINNER_SPEEDS_KMH);
     expect(r.change).toBe(false);
     expect(r.gear).toEqual({ left: 2, right: 4 });
   });
 
   it('does not suggest a gear only a little different', () => {
-    // gentle target 2.857 m; from left 2 right 2 (2.959 m, 3.6% off) there is nothing to gain
+    // gentle target 2.857 m; from left 2 right 2 (2.986 m, 4.5% off) there is nothing to gain
     const r = recommendGear(DEFAULT_BIKE, 'gentle', { left: 2, right: 2 }, BEGINNER_SPEEDS_KMH);
     expect(r.change).toBe(false);
+  });
+});
+
+describe('gearGuide', () => {
+  it('lists the 20 allowed gears from easiest to hardest with speed at 70 rpm', () => {
+    const g = gearGuide(DEFAULT_BIKE);
+    expect(g).toHaveLength(20);
+    // Easiest: left 1, right 1 = 2.2 × 28 / 34 = 1.812 m per turn × 70 rpm = 7.6 km/h
+    expect(g[0]!.gear).toEqual({ left: 1, right: 1 });
+    expect(g[0]!.kmh).toBeCloseTo(7.6, 1);
+    // Hardest: left 3, right 8 = 2.2 × 48 / 11 = 9.6 m × 70 = 40.3 km/h
+    expect(g[19]!.gear).toEqual({ left: 3, right: 8 });
+    expect(g[19]!.kmh).toBeCloseTo(40.3, 1);
+    for (let i = 1; i < g.length; i++) expect(g[i]!.kmh).toBeGreaterThanOrEqual(g[i - 1]!.kmh);
   });
 });

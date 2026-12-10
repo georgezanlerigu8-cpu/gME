@@ -16,15 +16,53 @@ export interface BikeSetup {
 }
 
 /**
- * Typical values for a Shimano Tourney 3×8 hybrid. NOT confirmed for this bike —
- * the rider should check the numbers stamped on the chainrings and cassette.
+ * Carrera Crossfire 2, from Halfords' published spec: Prowheel 48/38/28 chainset,
+ * Shimano CS-HG31 8-speed 11-34 cassette, Kenda 700×40c tyres (2.20 m chart value).
+ * Bikes vary by year, so it stays unverified until the rider checks their own bike.
  */
 export const DEFAULT_BIKE: BikeSetup = {
   front: [28, 38, 48],
-  rear: [32, 28, 24, 21, 18, 16, 14, 11],
-  wheelCircumferenceM: 2.18,
+  rear: [34, 28, 24, 21, 18, 15, 13, 11],
+  wheelCircumferenceM: 2.2,
   verified: false,
 };
+
+export interface Cassette {
+  label: string;
+  /** Teeth, easiest (biggest) cog first. */
+  teeth: number[];
+}
+
+/** Shimano CS-HG31 8-speed cassettes a Crossfire 2 is likely to have. */
+export const CASSETTES: Cassette[] = [
+  { label: '11–34', teeth: [34, 28, 24, 21, 18, 15, 13, 11] },
+  { label: '11–32', teeth: [32, 28, 24, 21, 18, 15, 13, 11] },
+];
+
+/** True when right 1 is the smallest cog (the rider's shifter counts the other way). */
+function rearIsReversed(bike: BikeSetup): boolean {
+  return bike.rear[0]! < bike.rear[bike.rear.length - 1]!;
+}
+
+/** Fit a cassette (given easiest first), keeping the rider's shifter numbering. */
+export function withCassette(bike: BikeSetup, teethEasiestFirst: number[]): BikeSetup {
+  const rear = [...teethEasiestFirst];
+  return { ...bike, rear: rearIsReversed(bike) ? rear.reverse() : rear };
+}
+
+/** The name of the bike's cassette, or null if it isn't one of the known ones. */
+export function cassetteLabel(bike: BikeSetup): string | null {
+  const easiestFirst = [...bike.rear].sort((a, b) => b - a).join(',');
+  return CASSETTES.find((c) => c.teeth.join(',') === easiestFirst)?.label ?? null;
+}
+
+/**
+ * A change that needs the left shifter. Basic front changers (like the Tourney)
+ * shift badly under load, so the rider should ease off pedalling for these.
+ */
+export function isFrontShift(from: Gear, to: Gear): boolean {
+  return from.left !== to.left;
+}
 
 export function frontTeeth(bike: BikeSetup, g: Gear): number {
   const t = bike.front[g.left - 1];

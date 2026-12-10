@@ -37,6 +37,13 @@ describe('phrases', () => {
     );
   });
 
+  it('tells the rider to ease off for a front (left shifter) change', () => {
+    expect(changePhrase('climb', 100, { left: 1, right: 3 }, true)).toBe(
+      'Hill in 100 metres. Ease off, change to left 1, right 3.',
+    );
+    expect(changePhrase('climb', 10, { left: 1, right: 3 }, true)).toBe('Ease off, change to left 1, right 3 now.');
+  });
+
   it('off map', () => {
     expect(offMapPhrase()).toBe("You're outside the Lincoln map, gear tips paused.");
   });

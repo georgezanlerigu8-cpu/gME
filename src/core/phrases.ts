@@ -13,10 +13,12 @@ export function startPhrase(g: Gear): string {
   return `Set ${gearLabel(g)}.`;
 }
 
-export function changePhrase(kind: ChangeKind, distanceM: number, g: Gear): string {
-  if (distanceM < NOW_THRESHOLD_M) return `Change to ${gearLabel(g)} now.`;
+/** `easeOff` is for changes on the left (front) shifter, which needs lighter pedalling. */
+export function changePhrase(kind: ChangeKind, distanceM: number, g: Gear, easeOff = false): string {
+  const change = easeOff ? 'Ease off, change' : 'Change';
+  if (distanceM < NOW_THRESHOLD_M) return `${change} to ${gearLabel(g)} now.`;
   const lead = { climb: 'Hill', downhill: 'Downhill', easier: 'Easier ground' }[kind];
-  return `${lead} in ${roundToTen(distanceM)} metres. Change to ${gearLabel(g)}.`;
+  return `${lead} in ${roundToTen(distanceM)} metres. ${change} to ${gearLabel(g)}.`;
 }
 
 export function offMapPhrase(): string {

@@ -51,8 +51,22 @@ describe('GearCoach', () => {
     const c = coach();
     expect(c.update(fix(497450, 0)).say).toBeUndefined(); // 150 m away: too early
     const out = c.update(fix(497550, 12000));
-    expect(out.say).toBe('Hill in 50 metres. Change to left 1, right 1.');
+    expect(out.say).toBe('Hill in 50 metres. Ease off, change to left 1, right 1.');
     expect(c.gear).toEqual({ left: 1, right: 1 });
+  });
+
+  it('warns 20 m earlier when the change needs the left (front) shifter', () => {
+    // At 14 km/h the normal warning distance is 60 m; the hill is 75 m away.
+    const c = coach();
+    const out = c.update(fix(497525, 0));
+    expect(out.say).toBe('Hill in 80 metres. Ease off, change to left 1, right 1.');
+  });
+
+  it('does not warn early when only the right shifter changes', () => {
+    const c = coach();
+    c.setGear({ left: 1, right: 6 }); // already on the small ring, in its best flat gear
+    expect(c.update(fix(497525, 0)).say).toBeUndefined();
+    expect(c.update(fix(497550, 12000)).say).toBe('Hill in 50 metres. Change to left 1, right 1.');
   });
 
   it('does not repeat the warning once the rider is assumed to have changed', () => {
@@ -105,7 +119,7 @@ describe('GearCoach', () => {
       expect(c.update({ ...fix(0, 20000), ...london }).say).toBeUndefined();
       const back = c.update(fix(497550, 40000));
       expect(back.status).toBe('ok');
-      expect(back.say).toBe('Hill in 50 metres. Change to left 1, right 1.');
+      expect(back.say).toBe('Hill in 50 metres. Ease off, change to left 1, right 1.');
     });
 
     it('says it again after leaving a second time', () => {
@@ -124,7 +138,7 @@ describe('GearCoach', () => {
       expect(c.update(fix(497550, 0)).say).toBeDefined();
       c.setGear({ left: 2, right: 4 }); // rider says they're still in the old gear
       expect(c.update(fix(497570, 5000)).say).toBeUndefined();
-      expect(c.update(fix(497590, 10000)).say).toBe('Change to left 1, right 1 now.');
+      expect(c.update(fix(497590, 10000)).say).toBe('Ease off, change to left 1, right 1 now.');
     });
 
     it('never tells the rider to change into the gear they are already in', () => {
@@ -146,7 +160,7 @@ describe('GearCoach', () => {
       const c = coach();
       c.update(fix(497530, 0, { headingDeg: null }));
       expect(c.update(fix(497550, 5000, { headingDeg: null })).say).toBe(
-        'Hill in 50 metres. Change to left 1, right 1.',
+        'Hill in 50 metres. Ease off, change to left 1, right 1.',
       );
     });
   });

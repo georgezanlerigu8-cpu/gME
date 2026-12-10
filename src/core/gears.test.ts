@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_BIKE,
+  CASSETTES,
+  withCassette,
+  cassetteLabel,
+  isFrontShift,
   allGears,
   allowedGears,
   isCrossChained,
@@ -10,10 +14,11 @@ import {
 } from './gears';
 
 describe('default bike setup', () => {
-  it('has 3 front rings and 8 rear cogs, marked unverified', () => {
+  it('matches the Carrera Crossfire 2 shop spec, marked unverified', () => {
+    // Prowheel 48/38/28 chainset; Shimano CS-HG31 8-speed 11-34 cassette; 700×40c tyre.
     expect(DEFAULT_BIKE.front).toEqual([28, 38, 48]);
-    expect(DEFAULT_BIKE.rear).toEqual([32, 28, 24, 21, 18, 16, 14, 11]);
-    expect(DEFAULT_BIKE.wheelCircumferenceM).toBe(2.18);
+    expect(DEFAULT_BIKE.rear).toEqual([34, 28, 24, 21, 18, 15, 13, 11]);
+    expect(DEFAULT_BIKE.wheelCircumferenceM).toBe(2.2);
     expect(DEFAULT_BIKE.verified).toBe(false);
   });
 });
@@ -52,8 +57,8 @@ describe('gear lists', () => {
 
 describe('metresPerPedalTurn', () => {
   it('is wheel circumference × front teeth ÷ rear teeth', () => {
-    // left 2 (38T), right 5 (18T): 2.18 × 38 / 18
-    expect(metresPerPedalTurn(DEFAULT_BIKE, { left: 2, right: 5 })).toBeCloseTo(4.6022, 3);
+    // left 2 (38T), right 5 (18T): 2.2 × 38 / 18
+    expect(metresPerPedalTurn(DEFAULT_BIKE, { left: 2, right: 5 })).toBeCloseTo(4.6444, 3);
   });
 });
 
@@ -64,5 +69,32 @@ describe('labels', () => {
   it('compares gears', () => {
     expect(sameGear({ left: 1, right: 3 }, { left: 1, right: 3 })).toBe(true);
     expect(sameGear({ left: 1, right: 3 }, { left: 1, right: 4 })).toBe(false);
+  });
+});
+
+describe('cassettes', () => {
+  it('offers the 11-34 shop spec and an 11-32 alternative, easiest first', () => {
+    expect(CASSETTES.map((c) => c.label)).toEqual(['11–34', '11–32']);
+    expect(CASSETTES[0]!.teeth).toEqual([34, 28, 24, 21, 18, 15, 13, 11]);
+    expect(CASSETTES[1]!.teeth).toEqual([32, 28, 24, 21, 18, 15, 13, 11]);
+  });
+
+  it('keeps the rider\'s shifter numbering when swapping cassette', () => {
+    const reversed = { ...DEFAULT_BIKE, rear: [...DEFAULT_BIKE.rear].reverse() };
+    expect(withCassette(DEFAULT_BIKE, CASSETTES[1]!.teeth).rear).toEqual([32, 28, 24, 21, 18, 15, 13, 11]);
+    expect(withCassette(reversed, CASSETTES[1]!.teeth).rear).toEqual([11, 13, 15, 18, 21, 24, 28, 32]);
+  });
+
+  it('names the cassette the bike has, or null for a custom one', () => {
+    expect(cassetteLabel(DEFAULT_BIKE)).toBe('11–34');
+    expect(cassetteLabel({ ...DEFAULT_BIKE, rear: [...DEFAULT_BIKE.rear].reverse() })).toBe('11–34');
+    expect(cassetteLabel({ ...DEFAULT_BIKE, rear: [30, 28, 24, 21, 18, 15, 13, 11] })).toBeNull();
+  });
+});
+
+describe('isFrontShift', () => {
+  it('is true only when the left shifter changes', () => {
+    expect(isFrontShift({ left: 2, right: 4 }, { left: 1, right: 1 })).toBe(true);
+    expect(isFrontShift({ left: 2, right: 4 }, { left: 2, right: 1 })).toBe(false);
   });
 });

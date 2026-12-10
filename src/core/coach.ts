@@ -1,6 +1,6 @@
 import type { ElevationGrid } from './elevation';
 import { type GridPoint, toBNG, inLincoln, gridBearing, gridDistance } from './geo';
-import { type BikeSetup, type Gear, sameGear } from './gears';
+import { type BikeSetup, type Gear, isFrontShift, sameGear } from './gears';
 import { bestGear, recommendGear, targetMetresPerTurn } from './gearChoice';
 import { type ProfileSample, profileAhead, nextBandChange, warningDistanceM } from './lookahead';
 import { changeKind, changePhrase, offMapPhrase, startPhrase } from './phrases';
@@ -38,6 +38,8 @@ export const MIN_SPEED_KMH = 3;
 export const MAX_ACCURACY_M = 25;
 export const MAX_JUMP_MPS = 50;
 export const MIN_GAP_MS = 10_000;
+/** Extra warning for changes on the left (front) shifter, which need easing off first. */
+export const FRONT_SHIFT_EXTRA_M = 20;
 /** Moved at least this far to trust a heading worked out from two positions. */
 const MIN_MOVE_FOR_HEADING_M = 3;
 
@@ -127,8 +129,14 @@ export class GearCoach {
 
     // Coach for what's coming if it's within the warning distance, otherwise for the ground here.
     // (Once warned about a hill, the rider stays in the hill gear for the last few flat metres.)
+    // A change needing the left shifter is warned about 20 m earlier, so there's time to ease off.
     const change = nextBandChange(profile);
-    const soon = change && change.distanceM <= warningDistanceM(speedKmh) ? change : null;
+    const warnM = warningDistanceM(speedKmh);
+    let soon = change && change.distanceM <= warnM ? change : null;
+    if (change && !soon && change.distanceM <= warnM + FRONT_SHIFT_EXTRA_M) {
+      const ahead = recommendGear(bike, change.to, this.current, speeds);
+      if (ahead.change && isFrontShift(this.current, ahead.gear)) soon = change;
+    }
     const band = soon ? soon.to : slopeBand(profile[0]!.slopePct);
     const r = recommendGear(bike, band, this.current, speeds);
     const rec = r.change
@@ -142,8 +150,9 @@ export class GearCoach {
     if (fix.t - this.lastSayAt < MIN_GAP_MS) return out;
 
     this.lastSayAt = fix.t;
+    const easeOff = isFrontShift(this.current, rec.gear);
     this.current = rec.gear;
-    out.say = changePhrase(rec.kind, rec.distanceM, rec.gear);
+    out.say = changePhrase(rec.kind, rec.distanceM, rec.gear, easeOff);
     return out;
   }
 

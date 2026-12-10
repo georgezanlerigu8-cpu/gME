@@ -64,3 +64,16 @@ export function recommendGear(
   if (diff <= MIN_CHANGE) return { gear: current, change: false };
   return { gear: g, change: true };
 }
+
+export interface GearGuideRow {
+  gear: Gear;
+  /** Speed in this gear when pedalling at 70 rpm. */
+  kmh: number;
+}
+
+/** Every allowed gear, easiest first, with the speed it gives at a comfortable cadence. */
+export function gearGuide(bike: BikeSetup, cadence = TARGET_CADENCE_RPM): GearGuideRow[] {
+  return allowedGears(bike)
+    .map((gear) => ({ gear, kmh: (metresPerPedalTurn(bike, gear) * cadence * 60) / 1000 }))
+    .sort((a, b) => a.kmh - b.kmh);
+}

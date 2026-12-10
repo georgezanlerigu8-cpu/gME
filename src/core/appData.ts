@@ -1,4 +1,4 @@
-import { type BikeSetup, DEFAULT_BIKE } from './gears';
+import { type BikeSetup, DEFAULT_BIKE, withCassette } from './gears';
 
 export const SCHEMA_VERSION = 1;
 
@@ -7,6 +7,8 @@ export interface Profile {
   riderKg: number | null;
   tyreMinPsi: number;
   tyreMaxPsi: number;
+  /** True once the rider has read the range off their own tyre's sidewall. */
+  tyreRangeChecked: boolean;
 }
 
 export interface HomeLocation {
@@ -34,8 +36,8 @@ export interface AppData {
 export function defaultAppData(): AppData {
   return {
     schemaVersion: SCHEMA_VERSION,
-    // Typical hybrid tyre range — the rider should check the tyre sidewall.
-    profile: { riderKg: null, tyreMinPsi: 40, tyreMaxPsi: 70 },
+    // Listed range for a Kenda 700×40c hybrid tyre — the rider should check their own sidewall.
+    profile: { riderKg: null, tyreMinPsi: 40, tyreMaxPsi: 65, tyreRangeChecked: false },
     bike: structuredClone(DEFAULT_BIKE),
     home: null,
     rides: [],
@@ -67,6 +69,9 @@ export function importJson(text: string): AppData {
     throw new Error('The profile section is missing or broken.');
   }
   if (!(profile.riderKg === null || isNum(profile.riderKg))) throw new Error('Rider weight is broken.');
+  if (!(profile.tyreRangeChecked === undefined || typeof profile.tyreRangeChecked === 'boolean')) {
+    throw new Error('The tyre range setting is broken.');
+  }
   if (
     !isObj(bike) ||
     !isNumArray(bike.front) ||
@@ -93,11 +98,37 @@ export function importJson(text: string): AppData {
     }
     return { id: r.id, startedAt: r.startedAt, durationS: r.durationS, distanceM: r.distanceM, climbM: r.climbM };
   });
-  return {
+  return upgradeStage1Guesses({
     schemaVersion: SCHEMA_VERSION,
-    profile: { riderKg: profile.riderKg, tyreMinPsi: profile.tyreMinPsi, tyreMaxPsi: profile.tyreMaxPsi },
+    profile: {
+      riderKg: profile.riderKg,
+      tyreMinPsi: profile.tyreMinPsi,
+      tyreMaxPsi: profile.tyreMaxPsi,
+      tyreRangeChecked: profile.tyreRangeChecked ?? false,
+    },
     bike: { front: bike.front, rear: bike.rear, wheelCircumferenceM: bike.wheelCircumferenceM, verified: bike.verified },
     home: home === null ? null : { lat: home.lat as number, lon: home.lon as number },
     rides: cleanRides,
-  };
+  });
+}
+
+/** The guesses Stage 1 used before the Crossfire 2 spec was looked up. */
+const STAGE1_REAR = '32,28,24,21,18,16,14,11';
+const STAGE1_WHEEL_M = 2.18;
+const STAGE1_MAX_PSI = 70;
+
+/**
+ * Swap Stage 1's untouched guesses for the Crossfire 2 spec. Anything the rider
+ * has checked or typed in is left exactly as it is.
+ */
+function upgradeStage1Guesses(d: AppData): AppData {
+  let { bike, profile } = d;
+  if (!bike.verified) {
+    if ([...bike.rear].sort((a, b) => b - a).join(',') === STAGE1_REAR) bike = withCassette(bike, DEFAULT_BIKE.rear);
+    if (bike.wheelCircumferenceM === STAGE1_WHEEL_M) bike = { ...bike, wheelCircumferenceM: DEFAULT_BIKE.wheelCircumferenceM };
+  }
+  if (!profile.tyreRangeChecked && profile.tyreMinPsi === 40 && profile.tyreMaxPsi === STAGE1_MAX_PSI) {
+    profile = { ...profile, tyreMaxPsi: 65 };
+  }
+  return { ...d, bike, profile };
 }
