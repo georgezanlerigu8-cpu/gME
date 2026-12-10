@@ -98,8 +98,8 @@ export interface AheadProps {
   slopePct: number;
 }
 
-/** The ground ahead as coloured pieces, one per profile step. */
-export function aheadGeoJSON(from: GridPoint, gridBearingDeg: number, profile: ProfileSample[]): Collection<LineFeature<AheadProps>> {
+/** The ground ahead as coloured pieces, one per profile step, drawn along the road it was measured on. */
+export function aheadGeoJSON(profile: ProfileSample[]): Collection<LineFeature<AheadProps>> {
   const features: LineFeature<AheadProps>[] = [];
   for (let i = 0; i + 1 < profile.length; i++) {
     const s = profile[i]!;
@@ -107,10 +107,7 @@ export function aheadGeoJSON(from: GridPoint, gridBearingDeg: number, profile: P
     features.push({
       type: 'Feature',
       properties: { band, colour: BAND_COLOURS[band], slopePct: Math.round(s.slopePct * 10) / 10 },
-      geometry: {
-        type: 'LineString',
-        coordinates: [toPos(stepAlong(from, gridBearingDeg, s.d)), toPos(stepAlong(from, gridBearingDeg, profile[i + 1]!.d))],
-      },
+      geometry: { type: 'LineString', coordinates: [toPos(s.p), toPos(profile[i + 1]!.p)] },
     });
   }
   return { type: 'FeatureCollection', features };

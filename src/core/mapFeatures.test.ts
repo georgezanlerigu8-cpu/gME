@@ -69,10 +69,10 @@ describe('trueBearing', () => {
 });
 
 describe('aheadGeoJSON', () => {
-  const profile: ProfileSample[] = [0, 1, 2, 3].map((i) => ({ d: i * 25, h: 10, slopePct: [0, 4, 8, 8][i]! }));
+  const profile: ProfileSample[] = [0, 1, 2, 3].map((i) => ({ d: i * 25, h: 10, slopePct: [0, 4, 8, 8][i]!, p: p(497000, 371000 + i * 25) }));
 
   it('draws one coloured piece per 25 m, coloured by slope', () => {
-    const g = aheadGeoJSON(p(497000, 371000), 0, profile);
+    const g = aheadGeoJSON(profile);
     expect(g.features).toHaveLength(3);
     expect(g.features.map((f) => f.properties.band)).toEqual(['flat', 'moderate', 'steep']);
     expect(g.features[1]!.properties.colour).toBe(BAND_COLOURS.moderate);

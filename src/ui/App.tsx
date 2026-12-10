@@ -5,6 +5,8 @@ import type { Gear } from '../core/gears';
 import { BEGINNER_SPEEDS_KMH } from '../core/slope';
 import { loadData, saveData } from '../platform/storage';
 import { loadElevation } from '../platform/elevationData';
+import { loadRoads } from '../platform/roadsData';
+import { type RoadIndex, indexRoads } from '../core/roadFollow';
 import { Speaker } from '../platform/speech';
 import { ScreenKeeper } from '../platform/wakeLock';
 import { watchGps } from '../platform/gps';
@@ -32,10 +34,16 @@ export function App() {
   const [view, setView] = useState<RideView | null>(null);
   const [finished, setFinished] = useState<RideRecord | null>(null);
   const session = useRef<RideSession | null>(null);
+  // Lincoln's roads, ready for snapping to the road. Without them the coach looks straight ahead.
+  const roads = useRef<RoadIndex | null>(null);
 
   useEffect(() => {
     void loadData().then(setData);
     loadElevation().then(setGrid, () => setGrid(null));
+    loadRoads().then(
+      (r) => (roads.current = indexRoads(r)),
+      () => (roads.current = null),
+    );
   }, []);
 
   const update = (d: AppData) => {
@@ -50,6 +58,7 @@ export function App() {
       grid,
       data.bike,
       BEGINNER_SPEEDS_KMH,
+      roads.current,
     );
     s.onChange = setView;
     session.current = s;

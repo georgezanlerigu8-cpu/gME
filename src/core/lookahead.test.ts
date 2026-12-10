@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { type ElevationGrid, NO_DATA } from './elevation';
-import { profileAhead, nextBandChange, warningDistanceM, SAMPLE_STEP_M, LOOKAHEAD_M } from './lookahead';
+import { profileAhead, profileAlong, nextBandChange, warningDistanceM, SAMPLE_STEP_M, LOOKAHEAD_M } from './lookahead';
 
 /** A grid that is flat for e < 1200, then climbs 8 m every 100 m (8%) eastwards. */
 function rampGrid(): ElevationGrid {
@@ -37,6 +37,25 @@ describe('profileAhead', () => {
   it('stops at the edge of the data', () => {
     const prof = profileAhead(rampGrid(), { e: 1000, n: 50 }, 270);
     expect(prof).toBeNull();
+  });
+});
+
+describe('profileAlong', () => {
+  it('measures height at each point of a bendy path and remembers where each sample is', () => {
+    const pts = [
+      { e: 1000, n: 50 },
+      { e: 1025, n: 50 },
+      { e: 1025, n: 75 },
+      { e: 1050, n: 75 },
+    ];
+    const prof = profileAlong(rampGrid(), pts, 25)!;
+    expect(prof.map((s) => s.d)).toEqual([0, 25, 50, 75]);
+    expect(prof[2]!.p).toEqual({ e: 1025, n: 75 });
+    expect(prof[1]!.h).toBeCloseTo(prof[2]!.h); // that leg goes north, across the slope
+  });
+
+  it('stops at the edge of the data', () => {
+    expect(profileAlong(rampGrid(), [{ e: 1000, n: 50 }, { e: -5000, n: 50 }], 25)).toBeNull();
   });
 });
 

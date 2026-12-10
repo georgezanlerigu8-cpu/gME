@@ -1,5 +1,6 @@
 import { type ElevationGrid, heightAt } from './elevation';
-import { type GridPoint, stepAlong } from './geo';
+import type { GridPoint } from './geo';
+import { straightPath } from './roadFollow';
 import { type SlopeBand, slopeBand } from './slope';
 
 export const SAMPLE_STEP_M = 25;
@@ -14,12 +15,29 @@ export interface ProfileSample {
   h: number;
   /** Gradient (%) from this sample to the next. The last sample repeats the one before. */
   slopePct: number;
+  /** Where the sample is on the grid. */
+  p: GridPoint;
 }
 
 /**
- * Heights every 25 m along a grid bearing, out to 250 m.
- * Returns null if any sample is off the data (rider near the edge or over a gap).
+ * Heights at points `stepM` apart along a path (usually the road ahead).
+ * Returns null if any point is off the data (rider near the edge or over a gap).
  */
+export function profileAlong(grid: ElevationGrid, points: GridPoint[], stepM = SAMPLE_STEP_M): ProfileSample[] | null {
+  const heights: number[] = [];
+  for (const q of points) {
+    const h = heightAt(grid, q);
+    if (h === null) return null;
+    heights.push(h);
+  }
+  return heights.map((h, i) => {
+    const j = Math.min(i, heights.length - 2);
+    const slopePct = (((heights[j + 1] ?? 0) - (heights[j] ?? 0)) / stepM) * 100;
+    return { d: i * stepM, h, slopePct, p: points[i]! };
+  });
+}
+
+/** Heights every 25 m straight ahead along a grid bearing, out to 250 m. */
 export function profileAhead(
   grid: ElevationGrid,
   from: GridPoint,
@@ -27,17 +45,7 @@ export function profileAhead(
   lengthM = LOOKAHEAD_M,
   stepM = SAMPLE_STEP_M,
 ): ProfileSample[] | null {
-  const heights: number[] = [];
-  for (let d = 0; d <= lengthM; d += stepM) {
-    const h = heightAt(grid, stepAlong(from, bearingDeg, d));
-    if (h === null) return null;
-    heights.push(h);
-  }
-  return heights.map((h, i) => {
-    const j = Math.min(i, heights.length - 2);
-    const slopePct = (((heights[j + 1] ?? 0) - (heights[j] ?? 0)) / stepM) * 100;
-    return { d: i * stepM, h, slopePct };
-  });
+  return profileAlong(grid, straightPath(from, bearingDeg, lengthM, stepM), stepM);
 }
 
 export interface BandChange {

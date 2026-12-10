@@ -99,7 +99,7 @@ export function createRideMap(container: HTMLElement, opts: RideMapOptions): Rid
       type: 'FeatureCollection',
       features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: lonLat(v.point) } }],
     });
-    const ahead = v.bearingDeg !== undefined && v.profile?.length ? aheadGeoJSON(v.point, v.bearingDeg, v.profile) : { type: 'FeatureCollection' as const, features: [] };
+    const ahead = v.profile?.length ? aheadGeoJSON(v.profile) : { type: 'FeatureCollection' as const, features: [] };
     source(RIDE_MAP_SOURCES.ahead)?.setData(ahead);
     const bearing = v.bearingDeg !== undefined ? trueBearing(v.point, v.bearingDeg) : map.getBearing();
     map.easeTo({

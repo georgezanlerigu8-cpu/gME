@@ -4,6 +4,8 @@ import { type ElevationGrid, NO_DATA } from './elevation';
 import { fromBNG } from './geo';
 import { DEFAULT_BIKE } from './gears';
 import { BEGINNER_SPEEDS_KMH } from './slope';
+import { CLASS, FLAG, type Roads } from './roadData';
+import { indexRoads } from './roadFollow';
 
 /** A patch of Lincoln: flat (10 m) west of E 497600, then an 8% climb eastwards. */
 function lincolnRamp(): ElevationGrid {
@@ -186,5 +188,46 @@ describe('GearCoach position output', () => {
     expect(out.bearingDeg).toBeUndefined();
     const moved = c.update(fix(497320, 5000, { headingDeg: null }));
     expect(moved.bearingDeg).toBeCloseTo(90, 0);
+  });
+});
+
+describe('GearCoach following the road', () => {
+  // Riding north, the road bends east after 20 m, straight towards the climb at E 497600.
+  const bend: Roads = {
+    nodes: [{ e: 497560, n: N - 100 }, { e: 497560, n: N + 20 }, { e: 497900, n: N + 20 }],
+    names: [],
+    areas: [],
+    edges: [
+      { from: 0, to: 1, cls: CLASS.minor, flags: FLAG.bikeForward | FLAG.bikeBackward, name: null, lengthM: 120, points: [{ e: 497560, n: N - 100 }, { e: 497560, n: N + 20 }] },
+      { from: 1, to: 2, cls: CLASS.minor, flags: FLAG.bikeForward | FLAG.bikeBackward, name: null, lengthM: 340, points: [{ e: 497560, n: N + 20 }, { e: 497900, n: N + 20 }] },
+    ],
+  };
+  const north = (e: number, t: number) => fix(e, t, { headingDeg: 0 });
+
+  it('sees a hill round the bend that a straight look-ahead would miss', () => {
+    const straight = coach();
+    expect(straight.update(north(497563, 0)).upcoming?.kind).not.toBe('climb');
+
+    const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH, roads: indexRoads(bend) });
+    c.start();
+    expect(c.update(north(497563, 0)).upcoming?.kind).toBe('climb');
+  });
+
+  it('puts the rider dot on the road and the hill line along it', () => {
+    const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH, roads: indexRoads(bend) });
+    c.start();
+    const out = c.update(north(497566, 0));
+    expect(out.point!.e).toBeCloseTo(497560);
+    expect(out.profile![2]!.p.e).toBeCloseTo(497590); // 20 m north, then 30 m east
+  });
+
+  it('falls back to looking straight ahead away from any road', () => {
+    const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH, roads: indexRoads(bend) });
+    c.start();
+    const out = c.update(north(497300, 0));
+    expect(out.point!.e).toBeCloseTo(497300);
+    // 100 m straight on. (True north is about 1° off grid north here, so it drifts 2 m west.)
+    expect(out.profile![4]!.p.n).toBeCloseTo(N + 100, 0);
+    expect(Math.abs(out.profile![4]!.p.e - 497300)).toBeLessThan(3);
   });
 });

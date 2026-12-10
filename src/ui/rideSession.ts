@@ -8,6 +8,7 @@ import type { RideRecord } from '../core/appData';
 import type { Speaker } from '../platform/speech';
 import type { ScreenKeeper, WakeStatus } from '../platform/wakeLock';
 import type { GpsError } from '../platform/gps';
+import type { RoadIndex } from '../core/roadFollow';
 
 export interface RideView {
   gear: Gear;
@@ -43,8 +44,9 @@ export class RideSession {
     private grid: ElevationGrid | null,
     bike: BikeSetup,
     speeds: BandSpeeds,
+    roads: RoadIndex | null = null,
   ) {
-    this.coach = grid ? new GearCoach({ grid, bike, speeds }) : null;
+    this.coach = grid ? new GearCoach({ grid, bike, speeds, ...(roads ? { roads } : {}) }) : null;
     this.view = {
       gear: { left: 2, right: 4 },
       output: null,

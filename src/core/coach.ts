@@ -2,7 +2,8 @@ import type { ElevationGrid } from './elevation';
 import { type GridPoint, toBNG, inLincoln, gridBearing, gridDistance } from './geo';
 import { type BikeSetup, type Gear, isFrontShift, sameGear } from './gears';
 import { bestGear, recommendGear, targetMetresPerTurn } from './gearChoice';
-import { type ProfileSample, profileAhead, nextBandChange, warningDistanceM } from './lookahead';
+import { type ProfileSample, profileAlong, nextBandChange, warningDistanceM, LOOKAHEAD_M, SAMPLE_STEP_M } from './lookahead';
+import { type RoadIndex, type Snap, pathAhead, snapToRoad, straightPath } from './roadFollow';
 import { changeKind, changePhrase, offMapPhrase, startPhrase } from './phrases';
 import { type BandSpeeds, slopeBand } from './slope';
 
@@ -49,6 +50,8 @@ export interface CoachOptions {
   grid: ElevationGrid;
   bike: BikeSetup;
   speeds: BandSpeeds;
+  /** Lincoln's roads, to follow the road ahead. Without them we look straight ahead. */
+  roads?: RoadIndex;
 }
 
 interface Accepted {
@@ -67,6 +70,8 @@ export class GearCoach {
   private last: Accepted | null = null;
   private lastSayAt = -Infinity;
   private offMapSaid = false;
+
+  private snap: Snap | null = null;
 
   constructor(opts: CoachOptions) {
     this.opts = opts;
@@ -120,13 +125,18 @@ export class GearCoach {
     // Rule 6: no heading → can't look ahead.
     if (bearing === null) return { status: 'noHeading', speedKmh, point: p };
 
-    const profile = profileAhead(this.opts.grid, p, bearing);
-    if (!profile) return { status: 'noData', speedKmh, point: p, bearingDeg: bearing };
+    // Follow the road you're on if we can find it; otherwise look straight ahead.
+    const roads = this.opts.roads;
+    this.snap = roads ? snapToRoad(roads, p, bearing, this.snap) : null;
+    const here = this.snap ? this.snap.point : p;
+    const path = roads && this.snap ? pathAhead(roads, this.snap, LOOKAHEAD_M, SAMPLE_STEP_M) : straightPath(p, bearing, LOOKAHEAD_M, SAMPLE_STEP_M);
+    const profile = profileAlong(this.opts.grid, path);
+    if (!profile) return { status: 'noData', speedKmh, point: here, bearingDeg: bearing };
 
     // Rule 1: stopped or walking — show the hill, say nothing.
-    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile, point: p, bearingDeg: bearing };
+    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile, point: here, bearingDeg: bearing };
 
-    const out: CoachOutput = { status: 'ok', speedKmh, profile, point: p, bearingDeg: bearing };
+    const out: CoachOutput = { status: 'ok', speedKmh, profile, point: here, bearingDeg: bearing };
     const { bike, speeds } = this.opts;
 
     // Coach for what's coming if it's within the warning distance, otherwise for the ground here.
