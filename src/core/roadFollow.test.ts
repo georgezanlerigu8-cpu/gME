@@ -166,6 +166,22 @@ describe('pathAhead', () => {
     expect(pts[8]!.e).toBeGreaterThan(20);
   });
 
+  it('never doubles back: two left turns in a row are not "the road ahead"', () => {
+    // North 100 m, left (west) 60 m, then the only way on is left again (south).
+    const nodes = [p(0, 0), p(0, 100), p(-60, 100), p(-60, -100)];
+    const roads: Roads = {
+      nodes,
+      names: [],
+      areas: [],
+      edges: [edge(0, 1, [nodes[0]!, nodes[1]!]), edge(1, 2, [nodes[1]!, nodes[2]!]), edge(2, 3, [nodes[2]!, nodes[3]!])],
+    };
+    const ix = indexRoads(roads);
+    const pts = pathAhead(ix, snapToRoad(ix, p(0, 50), 0, null)!, 250, 25);
+    // It follows the first left turn, then carries straight on west instead of heading back south.
+    for (const q of pts) expect(q.n).toBeGreaterThanOrEqual(50 - 1e-6);
+    expect(pts[10]!.e).toBeLessThan(-100);
+  });
+
   it('carries straight on past a dead end', () => {
     const nodes = [p(0, 0), p(0, 100)];
     const roads: Roads = { nodes, names: [], areas: [], edges: [edge(0, 1, [nodes[0]!, nodes[1]!])] };

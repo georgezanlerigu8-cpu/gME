@@ -133,8 +133,11 @@ function allowed(flags: number, forward: boolean): boolean {
   return (flags & (forward ? FLAG.bikeForward : FLAG.bikeBackward)) !== 0;
 }
 
-/** At a junction, the way on that is closest to straight ahead (preferring ways you may cycle). */
-function nextEdge(ix: RoadIndex, node: number, cameFrom: number, inBearing: number): { edge: number; forward: boolean } | null {
+/**
+ * At a junction, the way on that is closest to straight ahead (preferring ways you may cycle).
+ * Never a way that would point back the way you started (no doubling back after two turns).
+ */
+function nextEdge(ix: RoadIndex, node: number, cameFrom: number, inBearing: number, startBearing: number): { edge: number; forward: boolean } | null {
   let pick: { edge: number; forward: boolean; score: number } | null = null;
   for (const ei of ix.nodeEdges[node] ?? []) {
     if (ei === cameFrom) continue;
@@ -142,8 +145,9 @@ function nextEdge(ix: RoadIndex, node: number, cameFrom: number, inBearing: numb
     if (e.cls === CLASS.steps || e.points.length < 2) continue;
     const forward = e.from === node;
     const pts = pointsAlong(ix, ei, forward);
-    const turn = angleDiff(inBearing, bearingOf(pts[0]!, pts[1]!));
-    if (turn > MAX_TURN_DEG) continue;
+    const out = bearingOf(pts[0]!, pts[1]!);
+    const turn = angleDiff(inBearing, out);
+    if (turn > MAX_TURN_DEG || angleDiff(startBearing, out) > MAX_TURN_DEG) continue;
     const score = turn + (allowed(e.flags, forward) ? 0 : NOT_ALLOWED_PENALTY_DEG);
     if (!pick || score < pick.score) pick = { edge: ei, forward, score };
   }
@@ -168,6 +172,9 @@ export function pathAhead(ix: RoadIndex, snap: Snap, lengthM: number, stepM: num
   let edge = snap.edge;
   let forward = snap.forward;
   const first = ix.roads.edges[edge]!.points;
+  const segA = first[snap.seg]!;
+  const segB = first[snap.seg + 1]!;
+  const startBearing = forward ? bearingOf(segA, segB) : bearingOf(segB, segA);
   if (forward) for (let i = snap.seg + 1; i < first.length; i++) add(first[i]!);
   else for (let i = snap.seg; i >= 0; i--) add(first[i]!);
 
@@ -176,7 +183,7 @@ export function pathAhead(ix: RoadIndex, snap: Snap, lengthM: number, stepM: num
     const node = forward ? e.to : e.from;
     const n = line.length;
     const inBearing = n >= 2 ? bearingOf(line[n - 2]!, line[n - 1]!) : 0;
-    const next = nextEdge(ix, node, edge, inBearing);
+    const next = nextEdge(ix, node, edge, inBearing, startBearing);
     if (!next) break;
     edge = next.edge;
     forward = next.forward;
