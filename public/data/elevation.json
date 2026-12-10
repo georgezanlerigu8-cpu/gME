@@ -1,0 +1,13 @@
+{
+  "originE": 490000,
+  "originN": 365000,
+  "cellSize": 50,
+  "cols": 300,
+  "rows": 300,
+  "noData": -32768,
+  "unit": "dm",
+  "order": "row-major, south row first, little-endian Int16",
+  "source": "OS Terrain 50 (ASCII grid)",
+  "attribution": "Contains OS data © Crown copyright and database right",
+  "licence": "Open Government Licence v3.0"
+}
