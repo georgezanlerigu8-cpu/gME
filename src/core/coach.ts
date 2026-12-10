@@ -1,0 +1,165 @@
+import type { ElevationGrid } from './elevation';
+import { type GridPoint, toBNG, inLincoln, gridBearing, gridDistance } from './geo';
+import { type BikeSetup, type Gear, sameGear } from './gears';
+import { bestGear, recommendGear, targetMetresPerTurn } from './gearChoice';
+import { type ProfileSample, profileAhead, nextBandChange, warningDistanceM } from './lookahead';
+import { changeKind, changePhrase, offMapPhrase, startPhrase } from './phrases';
+import { type BandSpeeds, slopeBand } from './slope';
+
+/** One GPS reading. */
+export interface Fix {
+  /** Time in milliseconds. */
+  t: number;
+  lat: number;
+  lon: number;
+  accuracyM: number;
+  /** Null when the phone doesn't know. */
+  speedMps: number | null;
+  /** Compass heading, degrees from true north. Null when standing still. */
+  headingDeg: number | null;
+}
+
+export type CoachStatus = 'ok' | 'stopped' | 'badFix' | 'offMap' | 'noHeading' | 'noData';
+
+export interface CoachOutput {
+  status: CoachStatus;
+  /** Words to speak, if any. */
+  say?: string;
+  speedKmh?: number;
+  /** Next 250 m of hill, for the Hill Ahead strip. */
+  profile?: ProfileSample[];
+  /** A coming gear change, for highlighting the dial. */
+  upcoming?: { gear: Gear; distanceM: number; kind: 'climb' | 'downhill' | 'easier' };
+}
+
+export const MIN_SPEED_KMH = 3;
+export const MAX_ACCURACY_M = 25;
+export const MAX_JUMP_MPS = 50;
+export const MIN_GAP_MS = 10_000;
+/** Moved at least this far to trust a heading worked out from two positions. */
+const MIN_MOVE_FOR_HEADING_M = 3;
+
+export interface CoachOptions {
+  grid: ElevationGrid;
+  bike: BikeSetup;
+  speeds: BandSpeeds;
+}
+
+interface Accepted {
+  t: number;
+  p: GridPoint;
+}
+
+/**
+ * The gear coach. Feed it GPS readings; it says what to tell the rider.
+ * It can't see the gears, so it assumes the rider did what it last said,
+ * unless corrected with setGear().
+ */
+export class GearCoach {
+  private opts: CoachOptions;
+  private current: Gear = { left: 2, right: 4 };
+  private last: Accepted | null = null;
+  private lastSayAt = -Infinity;
+  private offMapSaid = false;
+
+  constructor(opts: CoachOptions) {
+    this.opts = opts;
+  }
+
+  get gear(): Gear {
+    return this.current;
+  }
+
+  /** Call when the ride starts. Returns the starting instruction. */
+  start(): string {
+    const target = targetMetresPerTurn(this.opts.speeds.flat);
+    this.current = bestGear(this.opts.bike, target, 2);
+    this.last = null;
+    this.lastSayAt = -Infinity;
+    this.offMapSaid = false;
+    return startPhrase(this.current);
+  }
+
+  /** The rider says they're in a different gear. */
+  setGear(g: Gear): void {
+    this.current = g;
+  }
+
+  update(fix: Fix): CoachOutput {
+    // Rule 2: bad accuracy.
+    if (!(fix.accuracyM <= MAX_ACCURACY_M)) return { status: 'badFix' };
+
+    const p = toBNG(fix.lat, fix.lon);
+
+    // Rule 3: outside Lincoln — say so once, keep running.
+    if (!inLincoln(p)) {
+      if (this.offMapSaid) return { status: 'offMap' };
+      this.offMapSaid = true;
+      return { status: 'offMap', say: offMapPhrase() };
+    }
+    this.offMapSaid = false;
+
+    // Rule 2: impossible jump.
+    const prev = this.last;
+    if (prev) {
+      const dt = (fix.t - prev.t) / 1000;
+      const moved = gridDistance(prev.p, p);
+      if (dt <= 0 || moved / dt > MAX_JUMP_MPS) return { status: 'badFix' };
+    }
+    this.last = { t: fix.t, p };
+
+    const speedKmh = this.speedKmh(fix, prev, p);
+    const bearing = this.bearing(fix, prev, p);
+
+    // Rule 6: no heading → can't look ahead.
+    if (bearing === null) return { status: 'noHeading', speedKmh };
+
+    const profile = profileAhead(this.opts.grid, p, bearing);
+    if (!profile) return { status: 'noData', speedKmh };
+
+    // Rule 1: stopped or walking — show the hill, say nothing.
+    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile };
+
+    const out: CoachOutput = { status: 'ok', speedKmh, profile };
+    const { bike, speeds } = this.opts;
+
+    // Coach for what's coming if it's within the warning distance, otherwise for the ground here.
+    // (Once warned about a hill, the rider stays in the hill gear for the last few flat metres.)
+    const change = nextBandChange(profile);
+    const soon = change && change.distanceM <= warningDistanceM(speedKmh) ? change : null;
+    const band = soon ? soon.to : slopeBand(profile[0]!.slopePct);
+    const r = recommendGear(bike, band, this.current, speeds);
+    const rec = r.change
+      ? { gear: r.gear, distanceM: soon ? soon.distanceM : 0, kind: soon ? changeKind(soon.from, soon.to) : ('easier' as const) }
+      : null;
+    if (!rec) return out;
+
+    out.upcoming = rec;
+    // Rule 4: at most one instruction every 10 s, and never to the current gear.
+    if (sameGear(rec.gear, this.current)) return out;
+    if (fix.t - this.lastSayAt < MIN_GAP_MS) return out;
+
+    this.lastSayAt = fix.t;
+    this.current = rec.gear;
+    out.say = changePhrase(rec.kind, rec.distanceM, rec.gear);
+    return out;
+  }
+
+  private speedKmh(fix: Fix, prev: Accepted | null, p: GridPoint): number {
+    if (fix.speedMps !== null && fix.speedMps >= 0) return fix.speedMps * 3.6;
+    if (!prev) return 0;
+    const dt = (fix.t - prev.t) / 1000;
+    return dt > 0 ? (gridDistance(prev.p, p) / dt) * 3.6 : 0;
+  }
+
+  private bearing(fix: Fix, prev: Accepted | null, p: GridPoint): number | null {
+    if (fix.headingDeg !== null && Number.isFinite(fix.headingDeg)) {
+      return gridBearing(fix.headingDeg, fix.lat, fix.lon);
+    }
+    if (prev && gridDistance(prev.p, p) >= MIN_MOVE_FOR_HEADING_M) {
+      const deg = (Math.atan2(p.e - prev.p.e, p.n - prev.p.n) * 180) / Math.PI;
+      return (deg + 360) % 360;
+    }
+    return null;
+  }
+}

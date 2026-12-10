@@ -1,0 +1,160 @@
+import { describe, it, expect } from 'vitest';
+import { GearCoach, type Fix } from './coach';
+import { type ElevationGrid, NO_DATA } from './elevation';
+import { fromBNG } from './geo';
+import { DEFAULT_BIKE } from './gears';
+import { BEGINNER_SPEEDS_KMH } from './slope';
+
+/** A patch of Lincoln: flat (10 m) west of E 497600, then an 8% climb eastwards. */
+function lincolnRamp(): ElevationGrid {
+  const cols = 41;
+  const rows = 41;
+  const data = new Int16Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const e = 497000 + c * 50;
+      const h = e < 497600 ? 10 : 10 + (e - 497600) * 0.08;
+      data[r * cols + c] = Math.round(h * 10);
+    }
+  }
+  return {
+    meta: { originE: 497000, originN: 371000, cellSize: 50, cols, rows, noData: NO_DATA, unit: 'dm' },
+    data,
+  };
+}
+
+const N = 371500;
+function fix(e: number, t: number, over: Partial<Fix> = {}): Fix {
+  const { lat, lon } = fromBNG({ e, n: N });
+  return { t, lat, lon, accuracyM: 5, speedMps: 4, headingDeg: 90, ...over };
+}
+
+function coach() {
+  const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH });
+  c.start();
+  return c;
+}
+
+describe('GearCoach', () => {
+  it('gives a starting gear on the middle ring', () => {
+    const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH });
+    expect(c.start()).toBe('Set left 2, right 4.');
+    expect(c.gear).toEqual({ left: 2, right: 4 });
+  });
+
+  it('says nothing on flat ground far from the hill', () => {
+    const c = coach();
+    expect(c.update(fix(497300, 0)).say).toBeUndefined();
+  });
+
+  it('warns about the hill once inside the warning distance', () => {
+    const c = coach();
+    expect(c.update(fix(497450, 0)).say).toBeUndefined(); // 150 m away: too early
+    const out = c.update(fix(497550, 12000));
+    expect(out.say).toBe('Hill in 50 metres. Change to left 1, right 1.');
+    expect(c.gear).toEqual({ left: 1, right: 1 });
+  });
+
+  it('does not repeat the warning once the rider is assumed to have changed', () => {
+    const c = coach();
+    c.update(fix(497550, 0));
+    expect(c.update(fix(497560, 2500)).say).toBeUndefined();
+    expect(c.update(fix(497580, 15000)).say).toBeUndefined();
+  });
+
+  it('exposes the hill profile for the screen', () => {
+    const c = coach();
+    const out = c.update(fix(497300, 0));
+    expect(out.status).toBe('ok');
+    expect(out.profile).toHaveLength(11);
+  });
+
+  describe('rule 1: below 3 km/h no announcements', () => {
+    it('stays quiet when stopped at lights', () => {
+      const c = coach();
+      const out = c.update(fix(497550, 0, { speedMps: 0.5 }));
+      expect(out.say).toBeUndefined();
+      expect(out.status).toBe('stopped');
+    });
+  });
+
+  describe('rule 2: bad GPS is ignored', () => {
+    it('ignores readings with accuracy worse than 25 m', () => {
+      const c = coach();
+      const out = c.update(fix(497550, 0, { accuracyM: 30 }));
+      expect(out.status).toBe('badFix');
+      expect(out.say).toBeUndefined();
+    });
+
+    it('ignores a jump of more than 50 m in 1 s', () => {
+      const c = coach();
+      c.update(fix(497300, 0));
+      const out = c.update(fix(497550, 1000));
+      expect(out.status).toBe('badFix');
+      expect(out.say).toBeUndefined();
+    });
+  });
+
+  describe('rule 3: outside Lincoln', () => {
+    const london = { lat: 51.5, lon: -0.12 };
+    it('says the off-map phrase once, then resumes when back inside', () => {
+      const c = coach();
+      const a = c.update({ ...fix(0, 0), ...london });
+      expect(a.say).toBe("You're outside the Lincoln map, gear tips paused.");
+      expect(a.status).toBe('offMap');
+      expect(c.update({ ...fix(0, 20000), ...london }).say).toBeUndefined();
+      const back = c.update(fix(497550, 40000));
+      expect(back.status).toBe('ok');
+      expect(back.say).toBe('Hill in 50 metres. Change to left 1, right 1.');
+    });
+
+    it('says it again after leaving a second time', () => {
+      const c = coach();
+      c.update({ ...fix(0, 0), ...london });
+      c.update(fix(497300, 20000));
+      expect(c.update({ ...fix(0, 40000), ...london }).say).toBe(
+        "You're outside the Lincoln map, gear tips paused.",
+      );
+    });
+  });
+
+  describe('rule 4: at most one instruction every 10 s', () => {
+    it('holds back a second instruction until 10 s have passed', () => {
+      const c = coach();
+      expect(c.update(fix(497550, 0)).say).toBeDefined();
+      c.setGear({ left: 2, right: 4 }); // rider says they're still in the old gear
+      expect(c.update(fix(497570, 5000)).say).toBeUndefined();
+      expect(c.update(fix(497590, 10000)).say).toBe('Change to left 1, right 1 now.');
+    });
+
+    it('never tells the rider to change into the gear they are already in', () => {
+      const c = coach();
+      c.setGear({ left: 1, right: 1 });
+      expect(c.update(fix(497550, 0)).say).toBeUndefined();
+    });
+  });
+
+  describe('rule 6: no heading, no look-ahead', () => {
+    it('gives no warning without a heading and no earlier position', () => {
+      const c = coach();
+      const out = c.update(fix(497550, 0, { headingDeg: null }));
+      expect(out.say).toBeUndefined();
+      expect(out.status).toBe('noHeading');
+    });
+
+    it('works out the heading from movement when the phone gives none', () => {
+      const c = coach();
+      c.update(fix(497530, 0, { headingDeg: null }));
+      expect(c.update(fix(497550, 5000, { headingDeg: null })).say).toBe(
+        'Hill in 50 metres. Change to left 1, right 1.',
+      );
+    });
+  });
+
+  it('works out speed from movement when the phone gives none', () => {
+    const c = coach();
+    c.update(fix(497500, 0, { speedMps: null }));
+    // 2 m in 5 s = 1.4 km/h → stopped
+    expect(c.update(fix(497502, 5000, { speedMps: null })).status).toBe('stopped');
+  });
+});

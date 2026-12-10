@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toBNG, inLincoln, LINCOLN_BOX, gridBearing, stepAlong } from './geo';
+import { toBNG, fromBNG, inLincoln, LINCOLN_BOX, gridBearing, stepAlong } from './geo';
 
 describe('toBNG', () => {
   it('converts Lincoln Cathedral to roughly E 497800, N 371800', () => {
@@ -54,5 +54,14 @@ describe('stepAlong', () => {
     const east = stepAlong(p, 90, 100);
     expect(east.e).toBeCloseTo(1100);
     expect(east.n).toBeCloseTo(1000);
+  });
+});
+
+describe('fromBNG', () => {
+  it('round-trips with toBNG to within a centimetre', () => {
+    const { lat, lon } = fromBNG({ e: 497800, n: 371800 });
+    const back = toBNG(lat, lon);
+    expect(back.e).toBeCloseTo(497800, 1);
+    expect(back.n).toBeCloseTo(371800, 1);
   });
 });

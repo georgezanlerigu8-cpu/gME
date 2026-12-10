@@ -21,6 +21,11 @@ export function toBNG(lat: number, lon: number): GridPoint {
   return { e: e as number, n: n as number };
 }
 
+export function fromBNG(p: GridPoint): { lat: number; lon: number } {
+  const [lon, lat] = converter.inverse([p.e, p.n]);
+  return { lat: lat as number, lon: lon as number };
+}
+
 /** The area the app knows about: OS squares SK96, SK97, TF06, TF07. */
 export const LINCOLN_BOX = { minE: 490000, maxE: 505000, minN: 365000, maxN: 380000 } as const;
 
