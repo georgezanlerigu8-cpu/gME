@@ -36,6 +36,7 @@ export class RideSession {
   private tracker = new RideTracker();
   private stopGps: (() => void) | null = null;
   private startedAt = 0;
+  private ended = false;
   view: RideView;
   onChange: (v: RideView) => void = () => {};
 
@@ -62,6 +63,9 @@ export class RideSession {
   }
 
   private emit(patch: Partial<RideView>): void {
+    // Once ended, stay ended: on iPhone the screen lock lets go a moment after End ride,
+    // and a late GPS reading can still arrive. Neither may bring the ride screen back.
+    if (this.ended) return;
     this.view = { ...this.view, ...patch };
     this.onChange(this.view);
   }
@@ -115,6 +119,8 @@ export class RideSession {
 
   /** Stops everything and returns the ride to save. */
   finish(): RideRecord {
+    this.ended = true;
+    this.deps.keeper.onChange = () => {};
     this.stopGps?.();
     this.stopGps = null;
     this.deps.speaker.stop();

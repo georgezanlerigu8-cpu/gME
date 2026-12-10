@@ -41,6 +41,35 @@ const fix = (e: number, t: number): Fix => {
 };
 
 describe('RideSession', () => {
+  it('stays ended: a screen lock that lets go after a moment (as on iPhone) does not bring the ride back', async () => {
+    const spoken: string[] = [];
+    const speaker = new Speaker(
+      { speak: (u) => spoken.push(u.text), cancel: () => {}, getVoices: () => [] },
+      (text) => ({ text }) as SpeechSynthesisUtterance,
+    );
+    // A real screen lock: asking and letting go both take a moment.
+    const sentinel = { released: false, release: () => new Promise<void>((r) => setTimeout(() => ((sentinel.released = true), r()), 5)) };
+    const keeper = new ScreenKeeper({ request: () => Promise.resolve(sentinel) }, null);
+    let push: (f: Fix) => void = () => {};
+    const s = new RideSession(
+      { speaker, keeper, watch: (onFix) => ((push = onFix), () => {}), now: () => 0 },
+      flatGrid(),
+      DEFAULT_BIKE,
+      BEGINNER_SPEEDS_KMH,
+    );
+    const changes = vi.fn();
+    s.onChange = changes;
+    s.start();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(s.view.wake).toBe('on');
+
+    s.finish();
+    changes.mockClear();
+    await new Promise((r) => setTimeout(r, 20));
+    push(fix(497300, 1000)); // a late GPS reading after the ride ended
+    expect(changes).not.toHaveBeenCalled();
+  });
+
   it('speaks the starting gear straight away (inside the tap)', () => {
     const { s, spoken } = setup(flatGrid());
     s.start();
