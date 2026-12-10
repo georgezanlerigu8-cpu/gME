@@ -8,7 +8,7 @@ It's free: no App Store, no Mac, no account.
 
 On your iPhone, open **Safari** (not Chrome) and go to:
 
-**https://georgezanlerigu8-cpu.github.io/gME/**
+**https://lincoln-ride.vercel.app**
 
 Wait a few seconds on Wi-Fi the first time. The app downloads the Lincoln hill map
 (about 1 MB in total) so it can work offline later.
