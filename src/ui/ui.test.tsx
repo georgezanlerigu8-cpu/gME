@@ -93,6 +93,7 @@ describe('tyre check', () => {
   it('works out 55 PSI dry and 50 PSI wet for an 80 kg rider on the Me screen', () => {
     const data = defaultAppData();
     data.profile.riderKg = 80;
+    data.profile.tyreMaxPsi = 70;
     render(<Me data={data} onChange={vi.fn()} />);
     expect(screen.getByText('Pump to 55 PSI')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /wet/i }));
@@ -109,7 +110,7 @@ describe('bike setup', () => {
   it('shows the typical-values warning until checked', () => {
     const onChange = vi.fn();
     render(<Me data={defaultAppData()} onChange={onChange} />);
-    expect(screen.getByText('Typical values — please check')).toBeTruthy();
+    expect(screen.getByText('Crossfire 2 shop spec — please check')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: "I've checked these numbers" }));
     expect(onChange.mock.calls[0]![0].bike.verified).toBe(true);
   });
@@ -118,7 +119,45 @@ describe('bike setup', () => {
     const onChange = vi.fn();
     render(<Me data={defaultAppData()} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Right 8' }));
-    expect(onChange.mock.calls[0]![0].bike.rear).toEqual([11, 14, 16, 18, 21, 24, 28, 32]);
+    expect(onChange.mock.calls[0]![0].bike.rear).toEqual([11, 13, 15, 18, 21, 24, 28, 34]);
+  });
+});
+
+describe('tyre range check', () => {
+  it('asks the rider to check the sidewall until they confirm', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    expect(screen.getByText('Check your tyre sidewall')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'My tyre says this' }));
+    expect(onChange.mock.calls[0]![0].profile.tyreRangeChecked).toBe(true);
+  });
+});
+
+describe('Crossfire 2 check', () => {
+  it('switches to the 11–32 cassette when the biggest cog says 32', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'It says 32' }));
+    expect(onChange.mock.calls[0]![0].bike.rear).toEqual([32, 28, 24, 21, 18, 15, 13, 11]);
+  });
+
+  it('sets the wheel size from the tyre size', () => {
+    const onChange = vi.fn();
+    render(<Me data={defaultAppData()} onChange={onChange} />);
+    const select = screen.getByLabelText('Tyre size') as HTMLSelectElement;
+    expect(select.value).toBe('700×40c');
+    fireEvent.change(select, { target: { value: '700×42c' } });
+    expect(onChange.mock.calls[0]![0].bike.wheelCircumferenceM).toBe(2.224);
+  });
+});
+
+describe('gear guide', () => {
+  it('lists every allowed gear with its speed at a comfortable pedalling pace', () => {
+    render(<Me data={defaultAppData()} onChange={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Gear guide' })).toBeTruthy();
+    expect(screen.getByText('L1 · R1')).toBeTruthy();
+    expect(screen.getByText('7.6 km/h')).toBeTruthy();
+    expect(screen.getAllByRole('listitem', { name: /^Left \d, right \d/ })).toHaveLength(20);
   });
 });
 

@@ -2,6 +2,9 @@ import { useState } from 'preact/hooks';
 import type { AppData } from '../../core/appData';
 import { exportJson, importJson } from '../../core/appData';
 import { tyrePressurePsi } from '../../core/tyre';
+import { CASSETTES, cassetteLabel, withCassette } from '../../core/gears';
+import { gearGuide } from '../../core/gearChoice';
+import { TYRE_SIZES, tyreSizeFor } from '../../core/tyreSizes';
 import { TyreGauge } from '../components/TyreGauge';
 import { currentPosition } from '../../platform/gps';
 
@@ -62,8 +65,17 @@ function TyreCheck({ data, onChange }: Props) {
         </label>
       </div>
       <p class="t-caption" style={{ margin: 0 }}>
-        The range is printed on the side of your tyre, for example "40–70 PSI".
+        The range is printed on the side of your tyre, for example "40–65 PSI". 40–65 is the listed range for a Kenda
+        700×40c hybrid tyre, like the Crossfire 2's.
       </p>
+      {!p.tyreRangeChecked && (
+        <>
+          <p class="pill-warn">Check your tyre sidewall</p>
+          <button class="btn btn-secondary btn-block" onClick={() => setProfile({ tyreRangeChecked: true })}>
+            My tyre says this
+          </button>
+        </>
+      )}
     </section>
   );
 }
@@ -94,9 +106,8 @@ function BikeSetupPanel({ data, onChange }: Props) {
       <h2 id="bike-title" class="t-heading">
         Bike setup
       </h2>
-      {!b.verified && (
-        <p class="pill-warn">Typical values — please check</p>
-      )}
+      {!b.verified && <p class="pill-warn">Crossfire 2 shop spec — please check</p>}
+      <CrossfireCheck {...{ data, onChange }} />
       <p class="t-caption" style={{ margin: 0 }}>
         Tooth counts are stamped on each chainring (by the pedals) and on the cassette cogs (back wheel), e.g. "28T".
         Clean the chain area with a rag to read them.
@@ -131,7 +142,7 @@ function BikeSetupPanel({ data, onChange }: Props) {
             if (v !== null && v > 1 && v < 3) setBike({ wheelCircumferenceM: v, verified: false });
           }}
         />
-        <span class="t-caption">2.18 m is typical for a 700c hybrid tyre.</span>
+        <span class="t-caption">Set from the tyre size above. Only change it if you've measured your wheel.</span>
       </label>
       <div class="stack walk">
         <h3 class="walk-title">Which end is easy?</h3>
@@ -161,6 +172,89 @@ function BikeSetupPanel({ data, onChange }: Props) {
           I've checked these numbers
         </button>
       )}
+    </section>
+  );
+}
+
+/** Two quick checks that cover the parts of a Crossfire 2 that vary between years. */
+function CrossfireCheck({ data, onChange }: Props) {
+  const b = data.bike;
+  const setBike = (bike: AppData['bike']) => onChange({ ...data, bike: { ...bike, verified: false } });
+  const current = cassetteLabel(b);
+  const tyre = tyreSizeFor(b.wheelCircumferenceM);
+  return (
+    <div class="stack walk">
+      <h3 class="walk-title">Check your Crossfire 2</h3>
+      <p style={{ margin: 0 }}>
+        1. Look at the biggest cog on your back wheel. Its tooth count is stamped on it, like "34T".
+      </p>
+      <div class="row">
+        {CASSETTES.map((c) => {
+          const big = c.teeth[0]!;
+          return (
+            <button
+              key={c.label}
+              class="btn btn-secondary grow"
+              aria-pressed={current === c.label}
+              onClick={() => setBike(withCassette(b, c.teeth))}
+            >
+              It says {big}
+            </button>
+          );
+        })}
+      </div>
+      <p class="t-caption" style={{ margin: 0 }}>
+        {current ? `Using the ${current} cassette.` : 'Custom cassette — edit the cogs below.'} Something else? Type
+        your numbers into the boxes below.
+      </p>
+      <div class="field">
+        <label for="tyre-size">2. Tyre size</label>
+        <select
+          id="tyre-size"
+          aria-label="Tyre size"
+          value={tyre?.label ?? ''}
+          onChange={(e) => {
+            const t = TYRE_SIZES.find((x) => x.label === e.currentTarget.value);
+            if (t) setBike({ ...b, wheelCircumferenceM: t.circumferenceM });
+          }}
+        >
+          {!tyre && <option value="">Custom ({b.wheelCircumferenceM} m)</option>}
+          {TYRE_SIZES.map((t) => (
+            <option key={t.label} value={t.label}>
+              {t.label} ({t.etrto})
+            </option>
+          ))}
+        </select>
+        <span class="t-caption">Printed on the side of the tyre, like "700x40c" or "40-622".</span>
+      </div>
+    </div>
+  );
+}
+
+const fmtKmh = (k: number) => `${k.toFixed(1)} km/h`;
+
+function GearGuide({ data }: { data: AppData }) {
+  const rows = gearGuide(data.bike);
+  return (
+    <section class="glass card stack" aria-labelledby="guide-title">
+      <h2 id="guide-title" class="t-heading">
+        Gear guide
+      </h2>
+      <p class="t-caption" style={{ margin: 0 }}>
+        Your speed in each gear when pedalling at a comfortable 70 turns a minute. Easiest top left, hardest bottom
+        right. Gears that
+        cross the chain are left out.
+      </p>
+      <ol class="guide">
+        {rows.map(({ gear, kmh }) => (
+          <li key={`${gear.left}-${gear.right}`} aria-label={`Left ${gear.left}, right ${gear.right}: ${fmtKmh(kmh)}`}>
+            <span class="guide-gear">
+              L{gear.left} · R{gear.right}
+            </span>
+            <span class="guide-speed">{fmtKmh(kmh)}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -294,6 +388,7 @@ export function Me(props: Props) {
       <h1 class="t-title">Me</h1>
       <TyreCheck {...props} />
       <BikeSetupPanel {...props} />
+      <GearGuide data={props.data} />
       <HomePanel {...props} />
       <DataPanel {...props} />
       <About />

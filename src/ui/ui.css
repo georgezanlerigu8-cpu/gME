@@ -468,3 +468,35 @@
   color: var(--text-2);
   letter-spacing: 0;
 }
+.guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(10, auto);
+  grid-auto-flow: column;
+  gap: var(--s1) var(--s4);
+}
+.guide li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+.guide-gear {
+  font-weight: 600;
+}
+.guide-speed {
+  color: var(--text-2);
+}
+.btn-secondary[aria-pressed='true'] {
+  white-space: nowrap;
+  border: 2px solid var(--accent);
+  color: var(--accent-text);
+}
+.btn-secondary[aria-pressed='true']::before {
+  content: '✓ ';
+}
