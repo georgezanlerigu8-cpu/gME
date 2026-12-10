@@ -1,4 +1,5 @@
 import type { RideView } from './rideSession';
+import { sameGear } from '../core/gears';
 
 /** Plain-English warnings for the ride screen. The gear card keeps working whatever these say. */
 export function rideBanners(v: RideView): string[] {
@@ -36,9 +37,12 @@ export function rideStatusLine(v: RideView): string {
     case 'ok': {
       const u = o.upcoming;
       if (!u) return 'Steady. You’re in the right gear';
-      if (u.distanceM < 30) return 'Change now';
+      // Already changed (the coach assumes you did as it said): don't ask again.
+      const ready = sameGear(u.gear, v.gear);
+      if (u.distanceM < 30 || (ready && u.kind === 'easier')) return ready ? "You're in the right gear" : 'Change now';
       const d = Math.round(u.distanceM / 10) * 10;
-      return u.kind === 'climb' ? `Hill in ${d} m` : u.kind === 'downhill' ? `Downhill in ${d} m` : `Easier in ${d} m`;
+      const what = u.kind === 'climb' ? `Hill in ${d} m` : u.kind === 'downhill' ? `Downhill in ${d} m` : `Easier in ${d} m`;
+      return ready ? `${what}. You're in the right gear` : what;
     }
   }
 }

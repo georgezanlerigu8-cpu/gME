@@ -8,7 +8,7 @@ import { rideBanners, rideStatusLine } from '../rideBanners';
 import { Banner } from '../components/Banner';
 import { RideMap, type RideMapProps } from '../components/RideMap';
 import { GearSheet } from '../components/GearSheet';
-import type { Gear } from '../../core/gears';
+import { type Gear, sameGear } from '../../core/gears';
 
 export function formatDuration(s: number): string {
   const h = Math.floor(s / 3600);
@@ -60,7 +60,8 @@ export function ActiveRide({ view, bike, grid, batterySaver = false, onGear, onE
   const o = view.output;
   const speed = o?.speedKmh ?? 0;
   const upcoming = o?.upcoming;
-  const status = rideStatusLine(view) + (upcoming ? `: left ${upcoming.gear.left}, right ${upcoming.gear.right}` : '');
+  const changeTo = upcoming && !sameGear(upcoming.gear, view.gear) ? upcoming.gear : null;
+  const status = rideStatusLine(view) + (changeTo ? `: left ${changeTo.left}, right ${changeTo.right}` : '');
   return (
     <main class="ride theme-dark">
       {renderMap({ grid, point: o?.point, bearingDeg: o?.bearingDeg, profile: o?.profile, batterySaver, cardHeight })}

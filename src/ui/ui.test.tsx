@@ -67,15 +67,32 @@ describe('ride screen with map', () => {
     expect(screen.queryByRole('img', { name: /Current gear/ })).toBeNull(); // the old dial is gone
   });
 
-  it('says what is coming and names the next gear for VoiceOver', () => {
+  it('says what is coming and which gear to change to', () => {
     const view: RideView = {
       ...baseView,
-      gear: { left: 1, right: 1 },
+      gear: { left: 2, right: 4 },
       output: { status: 'ok', upcoming: { gear: { left: 1, right: 1 }, distanceM: 64, kind: 'climb' } },
     };
     render(<ActiveRide view={view} {...props} />);
     expect(screen.getByText('Hill in 60 m: left 1, right 1')).toBeTruthy();
-    expect(screen.getByLabelText('Current gear left 1, right 1')).toBeTruthy();
+    expect(screen.getByLabelText('Current gear left 2, right 4')).toBeTruthy();
+  });
+
+  it('never tells you to change to the gear you are already in', () => {
+    const inGear = (kind: 'climb' | 'downhill' | 'easier', distanceM: number): RideView => ({
+      ...baseView,
+      gear: { left: 2, right: 1 },
+      output: { status: 'ok', upcoming: { gear: { left: 2, right: 1 }, distanceM, kind } },
+    });
+    render(<ActiveRide view={inGear('climb', 64)} {...props} />);
+    expect(screen.getByText("Hill in 60 m. You're in the right gear")).toBeTruthy();
+    cleanup();
+    render(<ActiveRide view={inGear('climb', 10)} {...props} />);
+    expect(screen.getByText("You're in the right gear")).toBeTruthy();
+    expect(screen.queryByText(/Change now/)).toBeNull();
+    cleanup();
+    render(<ActiveRide view={inGear('downhill', 120)} {...props} />);
+    expect(screen.getByText("Downhill in 120 m. You're in the right gear")).toBeTruthy();
   });
 
   it('keeps both ride buttons and shows the map credits', () => {
