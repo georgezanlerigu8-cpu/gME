@@ -120,3 +120,21 @@ export function gearLabel(g: Gear): string {
 export function sameGear(a: Gear, b: Gear): boolean {
   return a.left === b.left && a.right === b.right;
 }
+
+export interface LeverMove {
+  lever: 'left' | 'right';
+  to: number;
+}
+
+/** Which shifter levers to move to get from one gear to another. Left (front) first. */
+export function leverMoves(from: Gear, to: Gear): LeverMove[] {
+  const out: LeverMove[] = [];
+  if (from.left !== to.left) out.push({ lever: 'left', to: to.left });
+  if (from.right !== to.right) out.push({ lever: 'right', to: to.right });
+  return out;
+}
+
+/** "right to 1", or "left to 1, then right to 3". */
+export function leverText(moves: LeverMove[]): string {
+  return moves.map((m) => `${m.lever} to ${m.to}`).join(', then ');
+}

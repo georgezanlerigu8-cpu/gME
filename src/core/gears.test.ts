@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  leverMoves,
+  leverText,
   DEFAULT_BIKE,
   CASSETTES,
   withCassette,
@@ -96,5 +98,30 @@ describe('isFrontShift', () => {
   it('is true only when the left shifter changes', () => {
     expect(isFrontShift({ left: 2, right: 4 }, { left: 1, right: 1 })).toBe(true);
     expect(isFrontShift({ left: 2, right: 4 }, { left: 2, right: 1 })).toBe(false);
+  });
+});
+
+describe('leverMoves', () => {
+  it('names only the lever that has to move', () => {
+    expect(leverMoves({ left: 2, right: 4 }, { left: 2, right: 1 })).toEqual([{ lever: 'right', to: 1 }]);
+    expect(leverMoves({ left: 2, right: 4 }, { left: 1, right: 4 })).toEqual([{ lever: 'left', to: 1 }]);
+  });
+
+  it('puts the left lever first when both move', () => {
+    expect(leverMoves({ left: 2, right: 4 }, { left: 1, right: 3 })).toEqual([
+      { lever: 'left', to: 1 },
+      { lever: 'right', to: 3 },
+    ]);
+  });
+
+  it('has nothing to do when already in the gear', () => {
+    expect(leverMoves({ left: 2, right: 4 }, { left: 2, right: 4 })).toEqual([]);
+  });
+});
+
+describe('leverText', () => {
+  it('reads as plain instructions', () => {
+    expect(leverText([{ lever: 'right', to: 1 }])).toBe('right to 1');
+    expect(leverText([{ lever: 'left', to: 1 }, { lever: 'right', to: 3 }])).toBe('left to 1, then right to 3');
   });
 });
