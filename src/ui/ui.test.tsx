@@ -74,8 +74,20 @@ describe('ride screen with map', () => {
       output: { status: 'ok', upcoming: { gear: { left: 1, right: 1 }, distanceM: 64, kind: 'climb' } },
     };
     render(<ActiveRide view={view} {...props} />);
-    expect(screen.getByText('Hill in 60 m: left 1, right 1')).toBeTruthy();
+    expect(screen.getByText('Hill in 60 m: change left to 1, then right to 1')).toBeTruthy();
     expect(screen.getByLabelText('Current gear left 2, right 4')).toBeTruthy();
+  });
+
+  it('names only the lever you need to move, and shows the new number', () => {
+    const view: RideView = {
+      ...baseView,
+      gear: { left: 2, right: 4 },
+      output: { status: 'ok', upcoming: { gear: { left: 2, right: 1 }, distanceM: 64, kind: 'climb' } },
+    };
+    render(<ActiveRide view={view} {...props} />);
+    expect(screen.getByText('Hill in 60 m: change right to 1')).toBeTruthy();
+    expect(screen.getByTestId('target-right').textContent).toBe('1');
+    expect(screen.queryByTestId('target-left')).toBeNull();
   });
 
   it('never tells you to change to the gear you are already in', () => {
@@ -122,7 +134,7 @@ describe('ride screen look', () => {
       output: { status: 'ok', point: p, upcoming: { gear: { left: 1, right: 1 }, distanceM: 10, kind: 'climb' } },
     };
     render(<ActiveRide view={view} {...props} />);
-    expect(screen.getByText('Change now: left 1, right 1').className).toMatch(/change-now/);
+    expect(screen.getByText('Change now: left to 1, then right to 1').className).toMatch(/change-now/);
   });
 
   it('draws the next 250 m of hill on the card', () => {
@@ -178,22 +190,50 @@ describe('battery saver', () => {
 });
 
 describe('gear sheet', () => {
-  it('locks cross-chained gears and marks the current one', () => {
+  const open = (current = { left: 2, right: 4 }) => {
     const pick = vi.fn();
-    render(<GearSheet bike={DEFAULT_BIKE} current={{ left: 2, right: 4 }} onPick={pick} onClose={vi.fn()} />);
-    const locked = screen.getAllByRole('button', { name: /avoid, chain is crossed/ });
-    expect(locked).toHaveLength(4);
-    for (const b of locked) expect((b as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Left 2, right 4', pressed: true })).toBeTruthy();
+    render(<GearSheet bike={DEFAULT_BIKE} current={current} onPick={pick} onClose={vi.fn()} />);
+    return pick;
+  };
+
+  it('has a row for each lever with the current gear picked', () => {
+    open();
+    for (const n of [1, 2, 3]) expect(screen.getByRole('button', { name: `Left ${n}` })).toBeTruthy();
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) expect(screen.getByRole('button', { name: `Right ${n}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Left 2', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Right 4', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set left 2, right 4' })).toBeTruthy();
   });
 
-  it('picks a gear on tap and ignores locked tiles', () => {
-    const pick = vi.fn();
-    render(<GearSheet bike={DEFAULT_BIKE} current={{ left: 2, right: 4 }} onPick={pick} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Left 1, right 3' }));
+  it('changes either lever and only saves when you tap Set', () => {
+    const pick = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Left 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Right 3' }));
+    expect(pick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Set left 1, right 3' }));
     expect(pick).toHaveBeenCalledWith({ left: 1, right: 3 });
-    fireEvent.click(screen.getByRole('button', { name: /Left 1, right 8: avoid/ }));
-    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks right gears that would cross the chain with the left you picked', () => {
+    open();
+    expect(screen.queryAllByRole('button', { name: /chain is crossed/ })).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Left 1' }));
+    const locked = screen.getAllByRole('button', { name: /chain is crossed/ });
+    expect(locked.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Right 7: avoid with left 1, chain is crossed',
+      'Right 8: avoid with left 1, chain is crossed',
+    ]);
+    for (const b of locked) expect((b as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('explains a crossed pair instead of saving it', () => {
+    const pick = open({ left: 2, right: 8 });
+    fireEvent.click(screen.getByRole('button', { name: 'Left 1' }));
+    expect(screen.getByText(/Left 1 with right 8 crosses the chain/)).toBeTruthy();
+    const set = screen.getByRole('button', { name: 'Set left 1, right 8' }) as HTMLButtonElement;
+    expect(set.disabled).toBe(true);
+    fireEvent.click(set);
+    expect(pick).not.toHaveBeenCalled();
   });
 });
 

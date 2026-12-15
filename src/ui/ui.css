@@ -476,9 +476,14 @@ button.wide-tile {
 }
 .ride-gear-row {
   display: flex;
+  /* When the amber "→ 1" needs the room on a small phone, the bars wrap to a second line that is
+     clipped away, so the card never changes height mid-ride. The arrow says the same thing. */
+  flex-wrap: wrap;
+  height: 96px;
+  overflow: hidden;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--s2);
+  column-gap: var(--s2);
 }
 .gear-readout {
   margin: 0;
@@ -501,6 +506,21 @@ button.wide-tile {
 .gear-digit {
   display: inline-block;
   animation: shift 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+/* The lever to move: its number now fades back and the new one shows in amber. */
+.gear-digit.from {
+  color: var(--text-2);
+}
+.gear-to {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 0.5em;
+  color: var(--warn);
+  margin-left: 0.08em;
+}
+.gear-arrow {
+  font-size: 0.7em;
+  margin-right: 0.06em;
 }
 @keyframes shift {
   from {
@@ -854,15 +874,52 @@ button.wide-tile {
     transform: translateY(100%);
   }
 }
-.gear-grid {
-  display: grid;
-  gap: var(--s2);
+/* Solid, so the numbers read clearly over a busy map. */
+.sheet-solid {
+  padding-left: var(--s3);
+  padding-right: var(--s3);
+  background: var(--surface-solid);
+  border-top: 1px solid var(--hairline);
 }
-.gear-col-head {
-  text-align: center;
+.lever-row {
+  display: grid;
+  gap: var(--s1);
+}
+.lever-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+.lever-hint {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.lever-buttons {
+  display: grid;
+  gap: 4px;
+}
+.lever-note {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn-text);
   font-weight: 600;
 }
+.lever-set {
+  min-height: var(--tap-ride);
+  font-size: 20px;
+}
+.lever-set:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .gear-tile {
+  min-width: 0;
   min-height: var(--tap-ride);
   border-radius: var(--r-button);
   border: 1px solid var(--hairline);

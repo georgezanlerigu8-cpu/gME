@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'preact/hooks';
-import { type BikeSetup, type Gear, isCrossChained, sameGear } from '../../core/gears';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { type BikeSetup, type Gear, isCrossChained } from '../../core/gears';
 
 interface Props {
   bike: BikeSetup;
@@ -8,23 +8,56 @@ interface Props {
   onClose: () => void;
 }
 
-/** "I'm in a different gear": pick the gear you're really in. Cross-chained gears are locked. */
+/**
+ * "I'm in a different gear": tell the app which gear you're really in.
+ * One row per shifter, the way the levers are on the handlebars. Nothing changes until you tap Set.
+ */
 export function GearSheet({ bike, current, onPick, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pick, setPick] = useState<Gear>(current);
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    ref.current?.querySelector<HTMLButtonElement>('.lever-right [aria-pressed="true"]')?.focus();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const lefts = bike.front.map((_, i) => i + 1);
-  const rights = bike.rear.map((_, i) => i + 1);
+  const crossed = isCrossChained(bike, pick);
+  const okRights = bike.rear.map((_, i) => i + 1).filter((r) => !isCrossChained(bike, { left: pick.left, right: r }));
+  const row = (lever: 'left' | 'right', count: number) => (
+    <div class={`lever-row lever-${lever}`} role="group" aria-labelledby={`lever-${lever}-title`}>
+      <h3 id={`lever-${lever}-title`} class="lever-title">
+        {lever === 'left' ? 'Left lever' : 'Right lever'}
+        <span class="lever-hint">{lever === 'left' ? 'the front rings' : 'the back cogs'}</span>
+      </h3>
+      <div class="lever-buttons" style={{ gridTemplateColumns: `repeat(${count}, 1fr)` }}>
+        {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
+          const g = { ...pick, [lever]: n };
+          const locked = lever === 'right' && isCrossChained(bike, g);
+          const on = pick[lever] === n;
+          const name = lever === 'left' ? `Left ${n}` : `Right ${n}`;
+          return (
+            <button
+              key={n}
+              class={`gear-tile num${on ? ' on' : ''}`}
+              disabled={locked}
+              aria-pressed={on}
+              aria-label={locked ? `${name}: avoid with left ${pick.left}, chain is crossed` : name}
+              onClick={() => !locked && setPick(g)}
+            >
+              {n}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div class="sheet-backdrop" onClick={onClose}>
       <div
         ref={ref}
-        class="sheet glass"
+        class="sheet sheet-solid"
         role="dialog"
         aria-modal="true"
         aria-labelledby="gear-sheet-title"
@@ -39,39 +72,17 @@ export function GearSheet({ bike, current, onPick, onClose }: Props) {
             Cancel
           </button>
         </div>
-        <div class="gear-grid" style={{ gridTemplateColumns: `repeat(${lefts.length}, 1fr)` }}>
-          {lefts.map((l) => (
-            <div key={`h${l}`} class="gear-col-head t-caption">
-              Left {l}
-            </div>
-          ))}
-          {rights.flatMap((r) =>
-            lefts.map((l) => {
-              const g = { left: l, right: r };
-              const locked = isCrossChained(bike, g);
-              const on = sameGear(g, current);
-              return (
-                <button
-                  key={`${l}-${r}`}
-                  class={`gear-tile num${on ? ' on' : ''}`}
-                  disabled={locked}
-                  aria-pressed={on}
-                  aria-label={locked ? `Left ${l}, right ${r}: avoid, chain is crossed` : `Left ${l}, right ${r}`}
-                  onClick={() => !locked && onPick(g)}
-                >
-                  {locked ? (
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-                      <rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor" />
-                      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" stroke-width="2" />
-                    </svg>
-                  ) : (
-                    <>R{r}</>
-                  )}
-                </button>
-              );
-            }),
-          )}
-        </div>
+        {row('left', bike.front.length)}
+        {row('right', bike.rear.length)}
+        {crossed && (
+          <p class="lever-note" role="alert">
+            {`Left ${pick.left} with right ${pick.right} crosses the chain, which wears it out. ` +
+              `Move the right lever to ${okRights[0]}–${okRights[okRights.length - 1]}.`}
+          </p>
+        )}
+        <button class="btn btn-primary lever-set" disabled={crossed} onClick={() => !crossed && onPick(pick)}>
+          {`Set left ${pick.left}, right ${pick.right}`}
+        </button>
       </div>
     </div>
   );

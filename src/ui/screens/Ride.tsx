@@ -8,7 +8,7 @@ import { rideBanners, rideStatusLine } from '../rideBanners';
 import { Banner } from '../components/Banner';
 import { RideMap, type RideMapProps } from '../components/RideMap';
 import { GearSheet } from '../components/GearSheet';
-import { type Gear, sameGear } from '../../core/gears';
+import { type Gear, leverMoves, leverText, sameGear } from '../../core/gears';
 import { hillStrip } from '../../core/hillStrip';
 import { LOOKAHEAD_M, type ProfileSample } from '../../core/lookahead';
 import { BikeArt, Wheel } from '../components/BikeArt';
@@ -34,24 +34,36 @@ interface ActiveProps {
 
 const realMap = (p: RideMapProps) => <RideMap {...p} />;
 
-/** "L2 · R4", with the letters small so the numbers can be big. */
-function GearReadout({ gear, label }: { gear: Gear; label: string }) {
+/** "L2 · R4", with the letters small so the numbers can be big. A lever to move shows its new number in amber: "R 4 → 1". */
+function GearReadout({ gear, target, label }: { gear: Gear; target: Gear | null; label: string }) {
+  const side = (lever: 'left' | 'right') => {
+    const to = target && target[lever] !== gear[lever] ? target[lever] : null;
+    return (
+      <>
+        <span class={`gear-side${lever === 'right' ? ' gear-side-r' : ''}`} aria-hidden="true">
+          {lever === 'left' ? 'L' : 'R'}
+        </span>
+        {/* A new key on each change replays the bounce, so a gear change is felt as well as seen. */}
+        <span key={`${lever}${gear[lever]}`} class={`gear-digit${to ? ' from' : ''}`} aria-hidden="true">
+          {gear[lever]}
+        </span>
+        {to !== null && (
+          <span class="gear-to" aria-hidden="true">
+            <span class="gear-arrow">→</span>
+            <span data-testid={`target-${lever}`}>{to}</span>
+          </span>
+        )}
+      </>
+    );
+  };
   return (
     <p class="gear-readout num" aria-label={label}>
-      <span class="gear-side" aria-hidden="true">L</span>
-      {/* A new key on each change replays the bounce, so a gear change is felt as well as seen. */}
-      <span key={`l${gear.left}`} class="gear-digit" aria-hidden="true">
-        {gear.left}
-      </span>
-      <span class="gear-side gear-side-r" aria-hidden="true">R</span>
-      <span key={`r${gear.right}`} class="gear-digit" aria-hidden="true">
-        {gear.right}
-      </span>
+      {side('left')}
+      {side('right')}
       <span class="sr-only">{`L${gear.left} · R${gear.right}`}</span>
     </p>
   );
 }
-
 
 /** Bars for each chainring and cog, sized by teeth: the one you're in is blue, the one to change to glows amber. */
 function GearBars({ bike, gear, target }: { bike: BikeSetup; gear: Gear; target: Gear | null }) {
@@ -133,7 +145,9 @@ export function ActiveRide({ view, bike, grid, batterySaver = false, onGear, onE
   const upcoming = o?.upcoming;
   const changeTo = upcoming && !sameGear(upcoming.gear, view.gear) ? upcoming.gear : null;
   const line = rideStatusLine(view);
-  const status = line + (changeTo ? `: left ${changeTo.left}, right ${changeTo.right}` : '');
+  const moves = changeTo ? leverText(leverMoves(view.gear, changeTo)) : '';
+  // "Hill in 60 m: change right to 1"; "Change now: right to 1".
+  const status = line + (moves ? (line === 'Change now' ? `: ${moves}` : `: change ${moves}`) : '');
   const tone = line === 'Change now' ? 'change-now' : o?.status === 'ok' && upcoming ? upcoming.kind : 'steady';
   const finding = o === null && view.gpsError === null;
   return (
@@ -162,7 +176,7 @@ export function ActiveRide({ view, bike, grid, batterySaver = false, onGear, onE
           {status}
         </p>
         <div class="ride-gear-row">
-          <GearReadout gear={view.gear} label={`Current gear left ${view.gear.left}, right ${view.gear.right}`} />
+          <GearReadout gear={view.gear} target={changeTo} label={`Current gear left ${view.gear.left}, right ${view.gear.right}`} />
           <GearBars bike={bike} gear={view.gear} target={changeTo} />
         </div>
         <HillStrip profile={o?.profile} />
