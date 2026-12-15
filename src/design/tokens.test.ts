@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LIGHT, DARK, tokenCss } from './tokens';
+import { LIGHT, DARK, GRADIENTS, BIKE, tokenCss } from './tokens';
 import { contrast, over, parseHex } from './contrast';
 
 const AA = 4.5;
@@ -27,8 +27,22 @@ describe.each([
 });
 
 describe('ride screen (always dark) meets AAA', () => {
-  it.each(['text', 'text-2', 'accent', 'climb', 'descent', 'flat', 'warn'] as const)('%s on the background', (k) => {
+  it.each(['text', 'text-2', 'accent-text', 'climb-text', 'descent-text', 'flat-text', 'warn-text'] as const)('%s on the background', (k) => {
     expect(contrast(parseHex(DARK[k]), parseHex(DARK.bg))).toBeGreaterThanOrEqual(AAA);
+  });
+});
+
+describe("the bike's own colours", () => {
+  it('uses the Crossfire 2 charcoal for text and its blue stripe for the accent', () => {
+    expect(LIGHT.text).toBe(BIKE.charcoal);
+    expect(LIGHT.accent).toBe(BIKE.blue);
+  });
+  it('white text on the glossy blue meets AA at its lightest point', () => {
+    const top = /#[0-9A-F]{6}/i.exec(GRADIENTS['grad-hero'])![0];
+    expect(contrast(parseHex('#FFFFFF'), parseHex(top))).toBeGreaterThanOrEqual(AA);
+  });
+  it('light grey text on the dark ink tiles meets AA', () => {
+    expect(contrast(parseHex(DARK['text-2']), parseHex(BIKE.ink))).toBeGreaterThanOrEqual(AA);
   });
 });
 
@@ -38,5 +52,6 @@ describe('tokenCss', () => {
     for (const k of Object.keys(LIGHT)) expect(css).toContain(`--${k}:`);
     expect(css).toContain('prefers-color-scheme: dark');
     expect(css).toContain('--grad-hero:');
+    expect(css).toContain('--font-num:');
   });
 });

@@ -1,56 +1,84 @@
 /**
- * "Lincoln Dusk" design tokens. Single source of truth: applied as CSS custom properties.
- * The *-text tokens are text-safe versions of the fill colours. In light mode the brief's
- * fill colours are too faint for text (under 4.5:1), so text uses deeper shades.
+ * "Crossfire 2" design tokens, taken from the rider's own bike: matte charcoal frame,
+ * silver lettering and the blue stripes on the rims and fork.
+ * Single source of truth: applied as CSS custom properties.
+ * The *-text tokens are text-safe versions of the fill colours (fills like the hill strip
+ * colours are too faint for text on light backgrounds).
  */
+export const BIKE = {
+  charcoal: '#24272B',
+  blue: '#1A62BD',
+  blueBright: '#2F7FE0',
+  silver: '#B8BDC3',
+  ink: '#24272B',
+} as const;
+
 export const LIGHT = {
-  bg: '#F5F7FA',
-  surface: 'rgba(255,255,255,0.72)',
+  bg: '#E3E7EC',
+  surface: 'rgba(255,255,255,0.58)',
   'surface-solid': '#FFFFFF',
-  text: '#0B0F19',
-  'text-2': '#5B6475',
-  accent: '#00B386',
-  'accent-ink': '#00140D',
-  climb: '#FF6B3D',
-  descent: '#3D8BFF',
-  flat: '#8E7CFF',
-  warn: '#FFB020',
-  danger: '#FF3B5C',
-  hairline: 'rgba(11,15,25,0.08)',
-  'accent-text': '#00745A',
+  text: BIKE.charcoal,
+  'text-2': '#4F555C',
+  accent: BIKE.blue,
+  'accent-ink': '#FFFFFF',
+  climb: '#FF5A4A',
+  descent: '#7FB6F5',
+  flat: BIKE.blueBright,
+  warn: '#FFB547',
+  danger: '#E0342A',
+  hairline: 'rgba(36,39,43,0.12)',
+  'accent-text': BIKE.blue,
   'climb-text': '#B93A12',
   'descent-text': '#1F5FCC',
-  'flat-text': '#5B47D6',
+  'flat-text': BIKE.blue,
   'warn-text': '#8A5A00',
   'danger-text': '#C40F38',
+  /** Glass edges: a bright inner rim and a faint outer line so panels stand out on any background. */
+  edge: 'rgba(255,255,255,0.9)',
+  'edge-outer': 'rgba(36,39,43,0.14)',
+  /** Dark "ink" tiles, used in both themes. */
+  ink: 'rgba(36,39,43,0.88)',
+  frame: '#2B2E32',
+  tyre: '#1A1C1F',
 } as const;
 
 export const DARK: Record<keyof typeof LIGHT, string> = {
-  bg: '#05070D',
-  surface: 'rgba(22,26,38,0.72)',
-  'surface-solid': '#11141D',
-  text: '#F5F7FA',
-  'text-2': '#9AA3B5',
-  accent: '#2EE6A8',
-  'accent-ink': '#00140D',
-  climb: '#FF7A4D',
-  descent: '#5AA0FF',
-  flat: '#A596FF',
-  warn: '#FFC247',
-  danger: '#FF5470',
-  hairline: 'rgba(255,255,255,0.08)',
-  'accent-text': '#2EE6A8',
-  'climb-text': '#FF7A4D',
-  'descent-text': '#5AA0FF',
-  'flat-text': '#A596FF',
+  bg: '#15171A',
+  surface: 'rgba(42,45,49,0.62)',
+  'surface-solid': '#23262A',
+  text: '#ECEEF0',
+  'text-2': '#AEB4BB',
+  accent: '#1F6FD1',
+  'accent-ink': '#FFFFFF',
+  climb: '#FF5A4A',
+  descent: '#7FB6F5',
+  flat: BIKE.blueBright,
+  warn: '#FFB547',
+  danger: '#FF5A4A',
+  hairline: 'rgba(255,255,255,0.12)',
+  'accent-text': '#6FAEFF',
+  'climb-text': '#FF8A5C',
+  'descent-text': '#8CC0F8',
+  'flat-text': '#6FAEFF',
   'warn-text': '#FFC247',
-  'danger-text': '#FF5470',
+  'danger-text': '#FF6B80',
+  edge: 'rgba(255,255,255,0.16)',
+  'edge-outer': 'rgba(0,0,0,0.4)',
+  ink: 'rgba(10,11,13,0.84)',
+  frame: '#5A6068',
+  tyre: '#C3C7CC',
 };
 
 export const GRADIENTS = {
-  'grad-hero': 'linear-gradient(135deg, #0B1A3A 0%, #123C69 45%, #00B386 100%)',
-  'grad-sunrise': 'linear-gradient(135deg, #FF7A4D 0%, #FFB020 50%, #FFD86B 100%)',
-  'grad-climb': 'linear-gradient(180deg, #FF7A4D, #FF3B5C)',
+  /** Glossy blue, like the stripe on the rims. */
+  'grad-hero': 'linear-gradient(180deg, #2570D4 0%, #1A62BD 100%)',
+  'grad-sunrise': 'linear-gradient(135deg, #FFB547 0%, #FF5A4A 100%)',
+  'grad-climb': 'linear-gradient(90deg, #FFB547, #FF5A4A)',
+} as const;
+
+export const FONTS = {
+  'font-num': "'Barlow Condensed', 'Arial Narrow', sans-serif",
+  'font-text': "Outfit, -apple-system, system-ui, sans-serif",
 } as const;
 
 export const SPACE = [4, 8, 12, 16, 20, 24, 32, 40, 56] as const;
@@ -68,6 +96,7 @@ function vars(t: Record<string, string>): string {
 export function tokenCss(): string {
   const shared =
     vars(GRADIENTS) +
+    vars(FONTS) +
     SPACE.map((s, i) => `--s${i}:${s}px;`).join('') +
     `--r-card:${RADIUS.card}px;--r-button:${RADIUS.button}px;--r-pill:${RADIUS.pill}px;` +
     `--tap:${TAP.min}px;--tap-ride:${TAP.ride}px;` +
