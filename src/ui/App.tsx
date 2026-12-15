@@ -28,7 +28,15 @@ const TABS: { id: Tab; label: string; Icon: typeof HomeIcon }[] = [
 ];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTabState] = useState<Tab>('home');
+  // Which way the new screen slides in: from the right when moving right along the tab bar.
+  const [slide, setSlide] = useState('');
+  const setTab = (next: Tab) => {
+    const from = TABS.findIndex((t) => t.id === tab);
+    const to = TABS.findIndex((t) => t.id === next);
+    if (to !== from) setSlide(to > from ? 'slide-from-right' : 'slide-from-left');
+    setTabState(next);
+  };
   const [data, setData] = useState<AppData>(defaultAppData);
   const [grid, setGrid] = useState<ElevationGrid | null>(null);
   const [view, setView] = useState<RideView | null>(null);
@@ -83,9 +91,12 @@ export function App() {
 
   const riding = view !== null;
 
+  const tabIndex = TABS.findIndex((t) => t.id === tab);
+
   return (
     <>
-      {tab === 'home' && <Home data={data} now={new Date()} onStartRide={startRide} onOpenMe={() => setTab('me')} />}
+      <div key={tab} class={riding ? '' : slide}>
+      {tab === 'home' && <Home data={data} now={new Date()} onStartRide={startRide} onOpenMe={() => setTab('me')} onChange={update} />}
       {tab === 'ride' &&
         (riding ? (
           <ActiveRide
@@ -114,11 +125,13 @@ export function App() {
         />
       )}
       {tab === 'me' && <Me data={data} onChange={update} />}
+      </div>
 
       {!riding && (
-        <nav class="tabbar glass" aria-label="Main">
+        <nav class="tabbar glass" aria-label="Main" style={{ '--tab': tabIndex }}>
+          <span class="tab-pill gloss" aria-hidden="true" />
           {TABS.map(({ id, label, Icon }) => (
-            <button key={id} class="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+            <button key={id} class="tab press" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
               <Icon filled={tab === id} />
               <span>{label}</span>
             </button>

@@ -240,21 +240,30 @@ select {
   white-space: nowrap;
 }
 
-/* Tab bar */
+/* Tab bar: a floating glass bar with a glossy blue pill that slides to the chosen tab. */
 .tabbar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
   z-index: 10;
+  max-width: 616px;
+  margin: 0 auto;
+  height: 72px;
+  border-radius: 36px;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  padding: var(--s1) var(--s2) calc(env(safe-area-inset-bottom) + var(--s1));
-  border-top: 1px solid var(--hairline);
-  border-left: 0;
-  border-right: 0;
-  border-bottom: 0;
-  box-shadow: none;
+  padding: 0 7px;
+}
+.tab-pill {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 7px;
+  width: calc((100% - 14px) / 5);
+  border-radius: 28px;
+  transform: translateX(calc(var(--tab) * 100%));
+  transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
 }
 .tab {
   min-height: var(--tap);
@@ -266,16 +275,38 @@ select {
   background: none;
   border: 0;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: color 0.3s ease-out, transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .tab[aria-current='page'] {
-  color: var(--accent-text);
+  color: #fff;
+  font-weight: 600;
 }
 .tab svg {
   width: 26px;
   height: 26px;
+}
+
+/* The new screen slides in from the side of the tab you moved towards. */
+.slide-from-right {
+  animation: slide-from-right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.slide-from-left {
+  animation: slide-from-left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

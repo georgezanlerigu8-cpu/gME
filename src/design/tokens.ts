@@ -39,6 +39,8 @@ export const LIGHT = {
   /** Dark "ink" tiles, used in both themes. */
   ink: 'rgba(36,39,43,0.88)',
   frame: '#2B2E32',
+  /** Height lines in the background. */
+  contour: '#9AA3AD',
   tyre: '#1A1C1F',
 } as const;
 
@@ -66,6 +68,7 @@ export const DARK: Record<keyof typeof LIGHT, string> = {
   'edge-outer': 'rgba(0,0,0,0.4)',
   ink: 'rgba(10,11,13,0.84)',
   frame: '#5A6068',
+  contour: '#4A5058',
   tyre: '#C3C7CC',
 };
 

@@ -4,6 +4,9 @@ interface Props {
   maxPsi: number;
 }
 
+/** Length of the half circle (radius 80). */
+const ARC = Math.PI * 80;
+
 /** Half-dial gauge: the needle sweeps to the recommended pressure. */
 export function TyreGauge({ psi, minPsi, maxPsi }: Props) {
   const f = psi === null || maxPsi <= minPsi ? 0 : (psi - minPsi) / (maxPsi - minPsi);
@@ -13,6 +16,11 @@ export function TyreGauge({ psi, minPsi, maxPsi }: Props) {
     <div class="gauge">
       <svg viewBox="0 0 200 116" aria-hidden="true">
         <path d="M20 100 A80 80 0 0 1 180 100" class="gauge-track" />
+        <path
+          d="M20 100 A80 80 0 0 1 180 100"
+          class="gauge-fill"
+          style={{ opacity: psi === null ? 0 : 1, strokeDasharray: ARC, strokeDashoffset: ARC * (1 - (psi === null ? 0 : Math.min(1, Math.max(0, f)))) }}
+        />
         {ticks.map((a) => (
           <line key={a} x1="100" y1="28" x2="100" y2="36" class="gauge-tick" transform={`rotate(${a} 100 100)`} />
         ))}

@@ -18,21 +18,23 @@ const num = (s: string): number | null => {
   return s.trim() !== '' && Number.isFinite(v) ? v : null;
 };
 
-function TyreCheck({ data, onChange }: Props) {
+export function TyreCheck({ data, onChange, title = true }: Props & { title?: boolean }) {
   const [wet, setWet] = useState(false);
   const p = data.profile;
   const valid = p.riderKg !== null && p.riderKg > 20 && p.riderKg < 250 && p.tyreMinPsi < p.tyreMaxPsi;
   const psi = valid ? tyrePressurePsi({ riderKg: p.riderKg!, minPsi: p.tyreMinPsi, maxPsi: p.tyreMaxPsi, wet }) : null;
   const setProfile = (patch: Partial<AppData['profile']>) => onChange({ ...data, profile: { ...p, ...patch } });
   return (
-    <section class="glass card stack" aria-labelledby="tyre-title">
-      <h2 id="tyre-title" class="t-heading">
-        Tyre check
-      </h2>
+    <section class={title ? 'glass card stack' : 'stack'} aria-labelledby={title ? 'tyre-title' : undefined}>
+      {title && (
+        <h2 id="tyre-title" class="t-heading">
+          Tyre check
+        </h2>
+      )}
       <TyreGauge psi={psi} minPsi={p.tyreMinPsi} maxPsi={p.tyreMaxPsi} />
       <label class="toggle">
         <input type="checkbox" checked={wet} onChange={(e) => setWet(e.currentTarget.checked)} />
-        <span>Is it wet today? 🌧️</span>
+        <span>Wet roads (5 PSI less, for grip)</span>
       </label>
       <label class="field">
         <span>Your weight (kg)</span>
