@@ -81,9 +81,10 @@ describe('aheadGeoJSON', () => {
     expect(back.n).toBeCloseTo(371075, 0);
   });
 
-  it('uses mint for flat, orange to red for climbs and blue for descents', () => {
-    expect(BAND_COLOURS.flat).toBe('#2EE6A8');
-    expect(BAND_COLOURS.moderate).toBe('#FF7A4D');
-    expect(BAND_COLOURS.descent).toBe('#5AA0FF');
+  it("uses the bike's blue for flat, amber to red for climbs and light blue for descents", () => {
+    expect(BAND_COLOURS.flat).toBe('#2F7FE0');
+    expect(BAND_COLOURS.moderate).toBe('#FFB547');
+    expect(BAND_COLOURS.steep).toBe('#FF5A4A');
+    expect(BAND_COLOURS.descent).toBe('#7FB6F5');
   });
 });

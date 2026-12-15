@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
 import { GearSheet } from './components/GearSheet';
 import { GearDial } from './components/GearDial';
 import { TyreGauge } from './components/TyreGauge';
-import { ActiveRide, formatDuration } from './screens/Ride';
+import { ActiveRide, RideDone, formatDuration } from './screens/Ride';
 import { Me } from './screens/Me';
 import { rideBanners } from './rideBanners';
 import type { RideView } from './rideSession';
@@ -101,6 +101,49 @@ describe('ride screen with map', () => {
     expect(screen.getByRole('button', { name: 'End ride' })).toBeTruthy();
     expect(screen.getByText(/© OpenStreetMap contributors/)).toBeTruthy();
     expect(screen.getByText(/Contains OS data © Crown copyright and database right/)).toBeTruthy();
+  });
+});
+
+describe('ride screen look', () => {
+  const props = { bike: DEFAULT_BIKE, grid: null, onGear: vi.fn(), onEnd: vi.fn(), renderMap: noMap };
+  const p = { e: 497000, n: 371000 };
+
+  it('shows a spinning-wheel loader while it finds GPS', () => {
+    render(<ActiveRide view={baseView} {...props} />);
+    expect(screen.getByText('Finding your GPS…')).toBeTruthy();
+    cleanup();
+    render(<ActiveRide view={{ ...baseView, output: { status: 'noHeading', point: p } }} {...props} />);
+    expect(screen.queryByText('Finding your GPS…')).toBeNull();
+  });
+
+  it('makes "Change now" stand out', () => {
+    const view: RideView = {
+      ...baseView,
+      output: { status: 'ok', point: p, upcoming: { gear: { left: 1, right: 1 }, distanceM: 10, kind: 'climb' } },
+    };
+    render(<ActiveRide view={view} {...props} />);
+    expect(screen.getByText('Change now: left 1, right 1').className).toMatch(/change-now/);
+  });
+
+  it('draws the next 250 m of hill on the card', () => {
+    const profile = [0, 125, 250].map((d) => ({ d, h: 10 + d / 25, slopePct: 4, p }));
+    render(<ActiveRide view={{ ...baseView, output: { status: 'ok', point: p, profile } }} {...props} />);
+    expect(screen.getByText('250 m ahead')).toBeTruthy();
+    expect(document.querySelectorAll('.strip-shape')).toHaveLength(2);
+  });
+});
+
+describe('ride saved', () => {
+  it('shows the ride and goes back home', () => {
+    const onDone = vi.fn();
+    const ride = { id: 'r1', startedAt: '2026-12-15T09:00:00Z', durationS: 754, distanceM: 4200, climbM: 46 };
+    render(<RideDone ride={ride} onDone={onDone} />);
+    expect(screen.getByRole('heading', { name: 'Ride saved' })).toBeTruthy();
+    expect(screen.getByText('4.2')).toBeTruthy();
+    expect(screen.getByText('12:34')).toBeTruthy();
+    expect(screen.getByText('46 m')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
+    expect(onDone).toHaveBeenCalledOnce();
   });
 });
 

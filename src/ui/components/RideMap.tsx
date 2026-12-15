@@ -74,7 +74,6 @@ export function RideMap({ grid, point, bearingDeg, profile, batterySaver, cardHe
       <div ref={box} class="ride-map-canvas" />
       {state === 'loading' && <p class="ride-map-note">Loading map…</p>}
       {state === 'failed' && <p class="ride-map-note">Map unavailable. Gear tips still work.</p>}
-      {state === 'ready' && !point && <p class="ride-map-note">Waiting for GPS…</p>}
     </div>
   );
 }

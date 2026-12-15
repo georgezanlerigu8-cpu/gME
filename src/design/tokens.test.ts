@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LIGHT, DARK, GRADIENTS, BIKE, tokenCss } from './tokens';
+import { LIGHT, DARK, GRADIENTS, BIKE, RIDE_CARD, tokenCss } from './tokens';
 import { contrast, over, parseHex } from './contrast';
 
 const AA = 4.5;
@@ -29,6 +29,18 @@ describe.each([
 describe('ride screen (always dark) meets AAA', () => {
   it.each(['text', 'text-2', 'accent-text', 'climb-text', 'descent-text', 'flat-text', 'warn-text'] as const)('%s on the background', (k) => {
     expect(contrast(parseHex(DARK[k]), parseHex(DARK.bg))).toBeGreaterThanOrEqual(AAA);
+  });
+});
+
+describe('ride card tags', () => {
+  // Worst case: the card over the brightest road colour on the map.
+  const card = over([...RIDE_CARD.rgb], RIDE_CARD.alpha, parseHex(RIDE_CARD.brightestMap));
+  it.each([
+    ['climb', 'climb-text'],
+    ['descent', 'descent-text'],
+  ] as const)('%s tag text meets AAA on its tinted background', (fill, text) => {
+    const tag = over(parseHex(DARK[fill]), RIDE_CARD.tagTint, card);
+    expect(contrast(parseHex(DARK[text]), tag)).toBeGreaterThanOrEqual(AAA);
   });
 });
 

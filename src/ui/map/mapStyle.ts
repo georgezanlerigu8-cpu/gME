@@ -30,14 +30,14 @@ const EMPTY = { type: "FeatureCollection", features: [] } as const;
 export const TERRAIN_EXAGGERATION = 2.5;
 
 const C = {
-  bg: "#0B0F18",
-  water: "#163152",
-  green: "#122A22",
-  road: "#4A556C",
-  roadMajor: "#66728A",
-  path: "#343C4D",
-  cycle: "#2EE6A8",
-  rider: "#2EE6A8",
+  bg: "#15171A",
+  water: "#17324F",
+  green: "#1A2620",
+  road: "#4F555C",
+  roadMajor: "#6B727A",
+  path: "#3A3E44",
+  cycle: "#2F7FE0",
+  rider: "#2F7FE0",
 };
 
 function lincolnBounds(): [number, number, number, number] {
@@ -83,8 +83,8 @@ export function rideMapStyle(): StyleSpecification {
         source: RIDE_MAP_SOURCES.shade,
         paint: {
           "hillshade-shadow-color": "#000000",
-          "hillshade-highlight-color": "#3A4766",
-          "hillshade-accent-color": "#0B0F18",
+          "hillshade-highlight-color": "#3E444C",
+          "hillshade-accent-color": "#15171A",
           "hillshade-exaggeration": 0.6,
         },
       },

@@ -59,8 +59,8 @@ export const DARK: Record<keyof typeof LIGHT, string> = {
   danger: '#FF5A4A',
   hairline: 'rgba(255,255,255,0.12)',
   'accent-text': '#6FAEFF',
-  'climb-text': '#FF8A5C',
-  'descent-text': '#8CC0F8',
+  'climb-text': '#FFA27E',
+  'descent-text': '#9CCBFA',
   'flat-text': '#6FAEFF',
   'warn-text': '#FFC247',
   'danger-text': '#FF6B80',
@@ -83,6 +83,9 @@ export const FONTS = {
   'font-num': "'Barlow Condensed', 'Arial Narrow', sans-serif",
   'font-text': "Outfit, -apple-system, system-ui, sans-serif",
 } as const;
+
+/** The ride card: near-black glass over the map. Tags on it are tinted with their colour. */
+export const RIDE_CARD = { rgb: [12, 13, 15] as const, alpha: 0.92, tagTint: 0.16, brightestMap: '#6B727A' };
 
 export const SPACE = [4, 8, 12, 16, 20, 24, 32, 40, 56] as const;
 export const RADIUS = { card: 24, button: 16, pill: 999 } as const;

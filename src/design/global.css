@@ -116,12 +116,20 @@ select {
 .ink::before {
   content: '';
   position: absolute;
-  inset: 0 0 55% 0;
+  inset: 0;
   border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 55%);
   pointer-events: none;
 }
 .ink::before {
+  opacity: 0.4;
+}
+@media (prefers-color-scheme: dark) {
+  .glass::before {
+    opacity: 0.4;
+  }
+}
+.theme-dark .glass::before {
   opacity: 0.4;
 }
 .glass > *,

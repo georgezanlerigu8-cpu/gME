@@ -82,14 +82,14 @@ export function trueBearing(p: GridPoint, gridBearingDeg: number): number {
   return (Math.atan2(y, x) * 180) / Math.PI;
 }
 
-/** Mint for flat, yellow → orange → red as it gets steeper, blue downhill. */
+/** The bike's blue for flat, yellow → amber → red as it gets steeper, light blue downhill. */
 export const BAND_COLOURS: Record<SlopeBand, string> = {
-  descent: '#5AA0FF',
-  flat: '#2EE6A8',
-  gentle: '#FFC247',
-  moderate: '#FF7A4D',
-  steep: '#FF5470',
-  verySteep: '#FF2E4D',
+  descent: '#7FB6F5',
+  flat: '#2F7FE0',
+  gentle: '#FFD36B',
+  moderate: '#FFB547',
+  steep: '#FF5A4A',
+  verySteep: '#E0342A',
 };
 
 export interface AheadProps {

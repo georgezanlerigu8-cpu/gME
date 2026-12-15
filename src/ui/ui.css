@@ -11,8 +11,15 @@
 /* Height lines of central Lincoln (OS Terrain 50), coloured for light or dark mode. */
 .contours {
   background-color: var(--contour);
-  -webkit-mask: url('/contours.svg') center / cover no-repeat;
-  mask: url('/contours.svg') center / cover no-repeat;
+  /* The height lines, faded out at the top and bottom so they have no hard edge. */
+  -webkit-mask:
+    url('/contours.svg') center / cover no-repeat,
+    linear-gradient(transparent, #000 18%, #000 78%, transparent);
+  -webkit-mask-composite: source-in;
+  mask:
+    url('/contours.svg') center / cover no-repeat,
+    linear-gradient(transparent, #000 18%, #000 78%, transparent);
+  mask-composite: intersect;
   pointer-events: none;
 }
 .home-contours {
@@ -426,12 +433,6 @@ button.wide-tile {
   font-size: 17px;
   color: var(--text-2);
 }
-.glass-dark {
-  background: rgba(5, 7, 13, 0.78);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
 .ride-top {
   position: absolute;
   top: 0;
@@ -449,42 +450,161 @@ button.wide-tile {
 .ride-stats {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  padding: var(--s2) var(--s3);
-  border-radius: 20px;
+  align-items: flex-start;
+}
+.ride-pill {
+  border-radius: 24px;
+  padding: 8px 18px 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 .ride-card {
   position: absolute;
   left: var(--s2);
   right: var(--s2);
   bottom: calc(env(safe-area-inset-bottom) + var(--s2));
+  max-width: 620px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: var(--s3);
-  border-radius: 28px;
+  padding: 16px 18px 12px;
+  border-radius: 32px;
+  /* Keep in step with RIDE_CARD in tokens.ts, which the contrast tests check. */
+  background: rgba(12, 13, 15, 0.92);
+}
+.ride-gear-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s2);
 }
 .gear-readout {
   margin: 0;
   display: flex;
   align-items: baseline;
-  justify-content: center;
   gap: 0.06em;
   font-size: 96px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.02em;
 }
 .gear-side {
-  font-size: 0.45em;
-  font-weight: 600;
+  font-size: 0.32em;
+  font-weight: 700;
   color: var(--text-2);
-  margin-right: 0.04em;
+  margin-right: 0.06em;
 }
-.gear-dot {
-  font-size: 0.6em;
+.gear-side-r {
+  margin-left: 0.14em;
+}
+.gear-digit {
+  display: inline-block;
+  animation: shift 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes shift {
+  from {
+    opacity: 0;
+    transform: translateY(-40%) scale(0.8);
+  }
+}
+.gear-bars {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  padding-bottom: 14px;
+}
+.gear-bars-set {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+.gear-bar {
+  width: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.3s ease-out;
+}
+.gear-bar.on {
+  background: var(--flat);
+}
+.gear-bar.target {
+  background: var(--warn);
+  animation: glow 1.2s ease-in-out infinite;
+}
+@keyframes glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+.ride-status {
+  align-self: flex-start;
+  margin: 0;
+  border-radius: 18px;
+  padding: 6px 14px;
+  font-size: 19px;
+  font-weight: 700;
+  min-height: 1.4em;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.ride-status.climb {
+  background: color-mix(in srgb, var(--climb) 16%, transparent);
+  color: var(--climb-text);
+}
+.ride-status.downhill {
+  background: color-mix(in srgb, var(--descent) 16%, transparent);
+  color: var(--descent-text);
+}
+/* Amber with charcoal text: 8.9 to 1 contrast. */
+.ride-status.change-now {
+  background: var(--warn);
+  color: #24272b;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    transform: scale(1.05);
+  }
+}
+.strip-box {
+  position: relative;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+.strip-box svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.strip-empty {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
   color: var(--text-2);
-  margin: 0 0.18em;
+}
+.strip-you {
+  position: absolute;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #0c0d0f;
+  transition: top 0.5s linear;
+}
+.strip-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
 }
 .ride-credits {
   margin: 0;
@@ -495,51 +615,96 @@ button.wide-tile {
 }
 .ride-speed {
   font-size: 56px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
   line-height: 1;
 }
 .ride-unit {
-  margin-left: var(--s1);
-  font-size: 17px;
+  font-size: 16px;
   color: var(--text-2);
 }
 .ride-side {
-  display: flex;
   flex-direction: column;
   align-items: flex-end;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-2);
-}
-.ride-status {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  min-height: 1.4em;
-  text-align: center;
-}
-.ride-status.climb {
-  color: var(--climb);
-}
-.ride-status.downhill {
-  color: var(--descent);
+  gap: 0;
+  padding: 10px 18px;
+  font-size: 26px;
+  line-height: 1.15;
 }
 .ride-actions {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: var(--s2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 .ride-btn {
   min-height: var(--tap-ride);
   font-size: 18px;
-  border-radius: 20px;
+  border-radius: 36px;
   padding: 0 var(--s3);
 }
-.ride-end {
-  background: var(--surface-solid);
+.ride-other {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--text);
-  border: 2px solid var(--text-2);
+}
+.ride-end {
+  background: linear-gradient(180deg, #ffffff, #e3e6ea);
+  color: #24272b;
+  font-weight: 700;
+}
+
+/* Finding GPS: a spinning wheel with rings spreading out. */
+.finding {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.finding-art {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  display: grid;
+  place-items: center;
+}
+.gps-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--flat);
+  animation: ring 1.8s ease-out infinite;
+}
+@keyframes ring {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+.loader {
+  width: 84px;
+  height: 84px;
+}
+.loader .spin {
+  animation: turn 0.7s linear infinite;
+}
+.finding-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.finding-text {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-2);
 }
 
 /* Gear dial */
@@ -573,13 +738,13 @@ button.wide-tile {
 }
 .seg.target.climb {
   stroke: var(--climb);
-  animation: pulse 900ms ease-in-out infinite alternate;
+  animation: dial-pulse 900ms ease-in-out infinite alternate;
 }
 .seg.target.descent {
   stroke: var(--descent);
-  animation: pulse 900ms ease-in-out infinite alternate;
+  animation: dial-pulse 900ms ease-in-out infinite alternate;
 }
-@keyframes pulse {
+@keyframes dial-pulse {
   from {
     opacity: 1;
   }
@@ -728,24 +893,98 @@ button.wide-tile {
   display: grid;
   gap: var(--s1);
 }
-.done-card {
-  background: var(--grad-sunrise);
-  color: #0b0f19;
+.done {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow: hidden;
+  min-height: 100dvh;
+}
+:where(.done) > * {
+  position: relative;
+}
+.done-contours {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 230px;
+  height: 440px;
+  opacity: 0.8;
+}
+.done-kicker {
+  margin: var(--s4) 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.done-title {
+  margin-top: 6px;
+  font-size: clamp(64px, 19vw, 84px);
+}
+.wheelie {
+  width: 100%;
+  margin-top: var(--s4);
+  transform-origin: 22% 66%;
+  animation: wheelie 1.6s cubic-bezier(0.3, 1.4, 0.5, 1) 0.3s both;
+}
+@keyframes wheelie {
+  35% {
+    transform: rotate(-16deg);
+  }
+  70% {
+    transform: rotate(-12deg);
+  }
+}
+.confetti {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 520px;
+  pointer-events: none;
+}
+.cogbit {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  opacity: 0;
+  animation: burst 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes burst {
+  from {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot));
+    opacity: 0;
+  }
 }
 .done-stats {
-  margin: 0;
+  align-self: stretch;
+  margin: var(--s4) 0 var(--s3);
+  border-radius: 28px;
+  padding: 18px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--s3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.done-stats div {
+  display: flex;
+  flex-direction: column-reverse;
 }
 .done-stats dt {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-2);
 }
 .done-stats dd {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* ---------- Me ---------- */
@@ -945,4 +1184,22 @@ button.wide-tile {
   .switch-knob {
     transition: none;
   }
+}
+
+/* ---------- Rides and Spots (coming soon) ---------- */
+.soon {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+:where(.soon) > * {
+  position: relative;
+}
+.soon-contours {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 260px;
+  height: 460px;
+  opacity: 0.7;
 }
