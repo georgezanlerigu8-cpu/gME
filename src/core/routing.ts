@@ -2,6 +2,7 @@ import { type ElevationGrid, heightAt } from './elevation';
 import { gridDistance, type GridPoint } from './geo';
 import { CLASS, FLAG, type Roads } from './roadData';
 import { BEGINNER_SPEEDS_KMH, slopeBand } from './slope';
+import { profileAlong, SAMPLE_STEP_M, type ProfileSample } from './lookahead';
 
 /**
  * Route finding on the phone. The road file is a network of junctions joined by edges;
@@ -328,4 +329,10 @@ export function steepestStretch(points: GridPoint[], grid: ElevationGrid | null)
     best = Math.max(best, ((h1 - h0) / Math.max(d, STEP_M)) * 100);
   }
   return best;
+}
+
+/** Heights every 25 m along the whole route, for the hill picture and the map colours. */
+export function routeProfile(route: Route, grid: ElevationGrid | null): ProfileSample[] | null {
+  if (!grid || route.points.length < 2) return null;
+  return profileAlong(grid, resample(route.points, SAMPLE_STEP_M));
 }
