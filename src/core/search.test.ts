@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { search, streetItems, typoDistance, type SearchItem } from './search';
+import { placeItems, search, streetItems, typoDistance, type SearchItem } from './search';
 import type { Roads, RoadEdge } from './roadData';
 
 const at = (e: number, n: number) => ({ e, n });
@@ -89,5 +89,25 @@ describe('streetItems', () => {
     expect(streets.map((s) => s.name).sort()).toEqual(['Station Road, Nettleham', 'Station Road, Waddington', 'Steep Hill']);
     expect(streets.find((s) => s.name === 'Steep Hill')!.at).toEqual(at(497700, 371600));
     expect(streets.every((s) => s.kind === 'street')).toBe(true);
+  });
+});
+
+describe('placeItems', () => {
+  it('merges one place mapped twice, and tells apart same-named places by their area', () => {
+    const items = placeItems([
+      { name: 'Boultham Park', kind: 'park', at: at(496000, 369100) },
+      { name: 'Boultham Park', kind: 'park', at: at(496300, 369300) }, // the same park, mapped twice
+      { name: 'All Saints', kind: 'landmark', at: at(491000, 366000) },
+      { name: 'All Saints', kind: 'landmark', at: at(503000, 378000) },
+      { name: 'Waddington', kind: 'area', at: at(491200, 366100) },
+      { name: 'Nettleham', kind: 'area', at: at(503000, 377800) },
+    ]);
+    expect(items.map((i) => i.name).sort()).toEqual([
+      'All Saints, Nettleham',
+      'All Saints, Waddington',
+      'Boultham Park',
+      'Nettleham',
+      'Waddington',
+    ]);
   });
 });

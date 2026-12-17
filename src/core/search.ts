@@ -1,5 +1,5 @@
 import { gridDistance, type GridPoint } from './geo';
-import type { PlaceKind } from './placeData';
+import type { Place, PlaceKind } from './placeData';
 import type { Roads } from './roadData';
 
 /**
@@ -135,4 +135,27 @@ export function streetItems(roads: Roads, areas: SearchItem[]): SearchItem[] {
     }
   }
   return out;
+}
+
+/** Places with the same name this close together are one place mapped twice (a park's outline and its sign). */
+const SAME_PLACE_M = 1000;
+
+/**
+ * Search entries for places. One place mapped twice becomes one entry; different places
+ * that share a name get their area added: "All Saints, Nettleham".
+ */
+export function placeItems(places: Place[]): SearchItem[] {
+  const areas = places.filter((p) => p.kind === 'area');
+  const kept: Place[] = [];
+  for (const p of places) {
+    if (kept.some((k) => k.name === p.name && k.kind === p.kind && gridDistance(k.at, p.at) < SAME_PLACE_M)) continue;
+    kept.push(p);
+  }
+  const count = new Map<string, number>();
+  for (const p of kept) count.set(p.name, (count.get(p.name) ?? 0) + 1);
+  return kept.map((p) => {
+    if ((count.get(p.name) ?? 0) < 2 || areas.length === 0) return { name: p.name, kind: p.kind, at: p.at };
+    const near = areas.reduce((a, b) => (gridDistance(b.at, p.at) < gridDistance(a.at, p.at) ? b : a));
+    return { name: `${p.name}, ${near.name}`, kind: p.kind, at: p.at };
+  });
 }
