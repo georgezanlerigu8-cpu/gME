@@ -13,13 +13,14 @@ interface Props {
   now: Date;
   onStartRide: () => void;
   onOpenMe: () => void;
+  onPlan: () => void;
   onChange: (d: AppData) => void;
 }
 
 /** "700c" from a tyre label like "700×40c"; the Crossfire 2 has 700c wheels. */
 const wheelName = (circumferenceM: number) => tyreSizeFor(circumferenceM)?.label.split('×')[0] ?? '700';
 
-export function Home({ data, now, onStartRide, onOpenMe, onChange }: Props) {
+export function Home({ data, now, onStartRide, onOpenMe, onPlan, onChange }: Props) {
   const [tyres, setTyres] = useState(false);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const week = summariseWeek(data.rides, now);
@@ -97,12 +98,15 @@ export function Home({ data, now, onStartRide, onOpenMe, onChange }: Props) {
         </span>
       </button>
 
-      <div class="glass wide-tile dashed rise" style={{ animationDelay: '0.8s' }}>
+      <button class="glass wide-tile press rise" style={{ animationDelay: '0.8s' }} onClick={onPlan}>
         <span>
           <span class="wide-title">Plan a ride</span>
-          <span class="wide-text">Pick a route that avoids the worst hills. Route planning arrives in a later update.</span>
+          <span class="wide-text">Search a place in Lincoln and pick the fastest or the easiest way there.</span>
         </span>
-      </div>
+        <span class="gloss go-dot" aria-hidden="true">
+          ›
+        </span>
+      </button>
 
       <div class="home-swipe">
         <SwipeToStart label="Swipe to start free ride" onStart={onStartRide} />

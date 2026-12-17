@@ -47,7 +47,7 @@ describe('SwipeToStart', () => {
 
 describe('Home', () => {
   const now = new Date('2026-12-15T08:00:00');
-  const props = { now, onStartRide: () => {}, onOpenMe: () => {}, onChange: () => {} };
+  const props = { now, onStartRide: () => {}, onOpenMe: () => {}, onPlan: () => {}, onChange: () => {} };
 
   it('names the bike and its gears', () => {
     render(<Home data={defaultAppData()} {...props} />);
@@ -77,9 +77,11 @@ describe('Home', () => {
     expect(onStartRide).toHaveBeenCalledOnce();
   });
 
-  it('says route planning is coming', () => {
-    render(<Home data={defaultAppData()} {...props} />);
-    expect(screen.getByText('Plan a ride')).toBeTruthy();
-    expect(screen.getByText(/Route planning arrives in a later update/)).toBeTruthy();
+  it('opens the route planner from the Plan a ride tile', () => {
+    const onPlan = vi.fn();
+    render(<Home data={defaultAppData()} {...props} onPlan={onPlan} />);
+    fireEvent.click(screen.getByRole('button', { name: /Plan a ride/ }));
+    expect(onPlan).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/later update/)).toBeNull();
   });
 });

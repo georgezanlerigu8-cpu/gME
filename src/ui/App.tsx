@@ -16,6 +16,11 @@ import { Home } from './screens/Home';
 import { ActiveRide, RideDone, RideReady } from './screens/Ride';
 import { ComingSoon } from './screens/ComingSoon';
 import { Me } from './screens/Me';
+import { Plan } from './screens/Plan';
+import { makePlanner, type RouteOption } from '../core/planner';
+import { loadPlaces } from '../platform/placesData';
+import { currentPosition } from '../platform/gps';
+import { toBNG } from '../core/geo';
 
 type Tab = 'home' | 'ride' | 'rides' | 'spots' | 'me';
 
@@ -41,6 +46,8 @@ export function App() {
   const [grid, setGrid] = useState<ElevationGrid | null>(null);
   const [view, setView] = useState<RideView | null>(null);
   const [finished, setFinished] = useState<RideRecord | null>(null);
+  // The route planner is open over the Home screen.
+  const [planning, setPlanning] = useState(false);
   const session = useRef<RideSession | null>(null);
   // Lincoln's roads, ready for snapping to the road. Without them the coach looks straight ahead.
   const roads = useRef<RoadIndex | null>(null);
@@ -89,6 +96,21 @@ export function App() {
     }
   };
 
+  const loadPlanner = async () => {
+    const [r, places] = await Promise.all([loadRoads(), loadPlaces()]);
+    const home = data.home ? toBNG(data.home.lat, data.home.lon) : null;
+    return makePlanner(r, places, grid, data.bike, home);
+  };
+  const locate = async () => {
+    const p = await currentPosition();
+    return toBNG(p.lat, p.lon);
+  };
+  // Riding a planned route arrives in the next step; for now it starts the coach as a free ride.
+  const startPlanned = (_option: RouteOption, _destination: string) => {
+    setPlanning(false);
+    startRide();
+  };
+
   const riding = view !== null;
 
   const tabIndex = TABS.findIndex((t) => t.id === tab);
@@ -96,7 +118,26 @@ export function App() {
   return (
     <>
       <div key={tab} class={riding ? '' : slide}>
-      {tab === 'home' && <Home data={data} now={new Date()} onStartRide={startRide} onOpenMe={() => setTab('me')} onChange={update} />}
+      {tab === 'home' &&
+        (planning ? (
+          <Plan
+            data={data}
+            grid={grid}
+            onStart={startPlanned}
+            onClose={() => setPlanning(false)}
+            loadPlanner={loadPlanner}
+            locate={locate}
+          />
+        ) : (
+          <Home
+            data={data}
+            now={new Date()}
+            onStartRide={startRide}
+            onOpenMe={() => setTab('me')}
+            onPlan={() => setPlanning(true)}
+            onChange={update}
+          />
+        ))}
       {tab === 'ride' &&
         (riding ? (
           <ActiveRide
@@ -127,7 +168,7 @@ export function App() {
       {tab === 'me' && <Me data={data} onChange={update} />}
       </div>
 
-      {!riding && (
+      {!riding && !(planning && tab === 'home') && (
         <nav class="tabbar glass" aria-label="Main" style={{ '--tab': tabIndex }}>
           <span class="tab-pill gloss" aria-hidden="true" />
           {TABS.map(({ id, label, Icon }) => (
