@@ -21,6 +21,7 @@ import { makePlanner, type Planner, type RouteOption } from '../core/planner';
 import { loadPlaces } from '../platform/placesData';
 import { currentPosition } from '../platform/gps';
 import { toBNG, type GridPoint } from '../core/geo';
+import { browserUpdater } from '../platform/appUpdate';
 
 type Tab = 'home' | 'ride' | 'rides' | 'spots' | 'me';
 
@@ -62,6 +63,13 @@ export function App() {
       () => (roads.current = null),
     );
   }, []);
+
+  // Switch to a newly published version, but never mid-ride, mid-plan or on the ride-saved screen.
+  const safeToReload = useRef(true);
+  safeToReload.current = session.current === null && view === null && finished === null && !planning;
+  const updater = useRef(browserUpdater());
+  useEffect(() => updater.current.start(() => safeToReload.current), []);
+  useEffect(() => updater.current.applyIfSafe(), [view, finished, planning]);
 
   const update = (d: AppData) => {
     setData(d);
