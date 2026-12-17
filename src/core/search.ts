@@ -85,7 +85,9 @@ export function search(items: SearchItem[], query: string, limit = 8): SearchIte
     }
     if (!ok) continue;
     const startsWell = wordFit(qs[0]!, ws[0] ?? '') !== null ? 0 : 0.5;
-    scored.push({ item, score: typos * 10 + KIND_RANK[item.kind] + startsWell + item.name.length / 1000 });
+    // Typing a whole name ("Bailgate") means that place, not a shop called "Bailgate Deli".
+    const exact = words(item.name.split(',')[0]!).join(' ') === qs.join(' ') ? -2 : 0;
+    scored.push({ item, score: typos * 10 + KIND_RANK[item.kind] + startsWell + exact + item.name.length / 1000 });
   }
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, limit).map((s) => s.item);

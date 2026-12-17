@@ -51,6 +51,16 @@ describe('search', () => {
     expect(names(search([...items, home], 'ho'))[0]).toBe('Home');
   });
 
+  it('puts a name you typed in full above longer names that contain it', () => {
+    const list: SearchItem[] = [
+      { name: 'Bailgate Deli', kind: 'shop', at: at(497600, 371950) },
+      { name: 'Bailgate Methodist Church', kind: 'landmark', at: at(497620, 371990) },
+      { name: 'Bailgate', kind: 'street', at: at(497650, 372000) },
+    ];
+    expect(names(search(list, 'bailgate'))[0]).toBe('Bailgate');
+    expect(names(search(list, 'Bailgate deli'))[0]).toBe('Bailgate Deli');
+  });
+
   it('returns nothing for an empty search, and at most the limit', () => {
     expect(search(items, '  ')).toEqual([]);
     expect(search(items, 'l', 2)).toHaveLength(2);
