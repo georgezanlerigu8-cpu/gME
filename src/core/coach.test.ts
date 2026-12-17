@@ -6,6 +6,7 @@ import { DEFAULT_BIKE } from './gears';
 import { BEGINNER_SPEEDS_KMH } from './slope';
 import { CLASS, FLAG, type Roads } from './roadData';
 import { indexRoads } from './roadFollow';
+import { RouteGuide } from './routeGuide';
 
 /** A patch of Lincoln: flat (10 m) west of E 497600, then an 8% climb eastwards. */
 function lincolnRamp(): ElevationGrid {
@@ -229,5 +230,57 @@ describe('GearCoach following the road', () => {
     // 100 m straight on. (True north is about 1° off grid north here, so it drifts 2 m west.)
     expect(out.profile![4]!.p.n).toBeCloseTo(N + 100, 0);
     expect(Math.abs(out.profile![4]!.p.e - 497300)).toBeLessThan(3);
+  });
+});
+
+describe('GearCoach on a planned route', () => {
+  /** East along the test street, then left (north) at `turnE`. */
+  const routeTurningAt = (turnE: number) => {
+    const points = [
+      { e: 497000, n: N },
+      { e: turnE, n: N },
+      { e: turnE, n: N + 400 },
+    ];
+    const along = turnE - 497000;
+    return new RouteGuide(points, [
+      { atM: 0, kind: 'depart', text: 'Head along Test Street' },
+      { atM: along, kind: 'left', text: 'Turn left onto Up Street' },
+      { atM: along + 400, kind: 'arrive', text: 'Arrive at the top' },
+    ]);
+  };
+  const routed = (guide: RouteGuide) => {
+    const c = new GearCoach({ grid: lincolnRamp(), bike: DEFAULT_BIKE, speeds: BEGINNER_SPEEDS_KMH });
+    c.start();
+    c.setRoute(guide);
+    return c;
+  };
+
+  it('looks ahead along the route, so a hill you turn away from is not called', () => {
+    // Straight on is the 8% ramp 50 m away, but the route turns left onto flat ground first.
+    const c = routed(routeTurningAt(497560));
+    const out = c.update(fix(497550, 0));
+    expect(out.say).toBe('Turn left onto Up Street now.');
+    expect(out.upcoming).toBeUndefined();
+    expect(out.nav?.next?.step.text).toBe('Turn left onto Up Street');
+  });
+
+  it('says a direction and a gear change together, direction first, rather than talking over itself', () => {
+    const c = routed(routeTurningAt(497640));
+    const out = c.update(fix(497590, 0));
+    expect(out.say).toBe('In 50 metres, turn left onto Up Street. Ease off, change left to 1, then right to 1 now.');
+  });
+
+  it('holds a gear tip until the direction before it has been said', () => {
+    const c = routed(routeTurningAt(497640));
+    expect(c.update(fix(497490, 0)).say).toBe('In 150 metres, turn left onto Up Street.');
+    expect(c.update(fix(497550, 2000)).say).toBeUndefined();
+    const later = c.update(fix(497560, 4000)).say;
+    expect(later).toMatch(/^(Hill in \d+ metres\. )?(Ease off, change|Change) /);
+  });
+
+  it('says nothing about the route while stopped', () => {
+    const c = routed(routeTurningAt(497560));
+    expect(c.update(fix(497550, 0, { speedMps: 0 })).say).toBeUndefined();
+    expect(c.update(fix(497552, 2000)).say).toBe('Turn left onto Up Street now.');
   });
 });

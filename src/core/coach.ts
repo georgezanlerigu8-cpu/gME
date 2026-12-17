@@ -5,6 +5,7 @@ import { bestGear, recommendGear, targetMetresPerTurn } from './gearChoice';
 import { type ProfileSample, profileAlong, nextBandChange, warningDistanceM, LOOKAHEAD_M, SAMPLE_STEP_M } from './lookahead';
 import { type RoadIndex, type Snap, pathAhead, snapToRoad, straightPath } from './roadFollow';
 import { changeKind, changePhrase, offMapPhrase, startPhrase } from './phrases';
+import { OFF_ROUTE_M, type GuideUpdate, type RouteGuide } from './routeGuide';
 import { type BandSpeeds, slopeBand } from './slope';
 
 /** One GPS reading. */
@@ -35,6 +36,13 @@ export interface CoachOutput {
   profile?: ProfileSample[];
   /** A coming gear change, for highlighting the dial. */
   upcoming?: { gear: Gear; distanceM: number; kind: 'climb' | 'downhill' | 'easier' };
+  /** Where you are on a planned route, and the next direction. */
+  nav?: GuideUpdate;
+}
+
+/** Roughly how long the phone takes to say something: about 2.5 words a second, plus a pause. */
+export function speechMs(text: string): number {
+  return 600 + text.split(/\s+/).filter(Boolean).length * 400;
 }
 
 export const MIN_SPEED_KMH = 3;
@@ -72,6 +80,9 @@ export class GearCoach {
   private offMapSaid = false;
 
   private snap: Snap | null = null;
+  private route: RouteGuide | null = null;
+  /** Until this time (ms) the phone is still speaking, so a gear tip waits. */
+  private busyUntil = -Infinity;
 
   constructor(opts: CoachOptions) {
     this.opts = opts;
@@ -87,8 +98,19 @@ export class GearCoach {
     this.current = bestGear(this.opts.bike, target, 2);
     this.last = null;
     this.lastSayAt = -Infinity;
+    this.busyUntil = -Infinity;
     this.offMapSaid = false;
     return startPhrase(this.current);
+  }
+
+  /** Follow a planned route (or stop following one with null). */
+  setRoute(route: RouteGuide | null): void {
+    this.route = route;
+  }
+
+  /** Tell the coach something was just said, so gear tips wait until it's finished. */
+  spoke(text: string, t: number): void {
+    this.busyUntil = t + speechMs(text);
   }
 
   /** The rider says they're in a different gear. */
@@ -125,18 +147,49 @@ export class GearCoach {
     // Rule 6: no heading → can't look ahead.
     if (bearing === null) return { status: 'noHeading', speedKmh, point: p };
 
-    // Follow the road you're on if we can find it; otherwise look straight ahead.
+    const moving = speedKmh >= MIN_SPEED_KMH;
+    const quiet = fix.t < this.busyUntil;
+
+    // On a planned route, look ahead along it; directions are called while moving.
+    const nav = this.route?.update(p, { far: moving && !quiet, now: moving }) ?? null;
+    const routePath = nav && nav.offM <= OFF_ROUTE_M ? this.route!.pathAhead(nav.alongM, LOOKAHEAD_M, SAMPLE_STEP_M) : null;
+
+    // Otherwise follow the road you're on if we can find it, or look straight ahead.
     const roads = this.opts.roads;
-    this.snap = roads ? snapToRoad(roads, p, bearing, this.snap) : null;
-    const here = this.snap ? this.snap.point : p;
-    const path = roads && this.snap ? pathAhead(roads, this.snap, LOOKAHEAD_M, SAMPLE_STEP_M) : straightPath(p, bearing, LOOKAHEAD_M, SAMPLE_STEP_M);
+    let here: GridPoint;
+    let path: GridPoint[];
+    if (routePath && routePath.length >= 2) {
+      here = nav!.point;
+      path = routePath;
+    } else {
+      this.snap = roads ? snapToRoad(roads, p, bearing, this.snap) : null;
+      here = this.snap ? this.snap.point : p;
+      path = roads && this.snap ? pathAhead(roads, this.snap, LOOKAHEAD_M, SAMPLE_STEP_M) : straightPath(p, bearing, LOOKAHEAD_M, SAMPLE_STEP_M);
+    }
+    const base = { speedKmh, point: here, bearingDeg: bearing, ...(nav ? { nav } : {}) };
     const profile = profileAlong(this.opts.grid, path);
-    if (!profile) return { status: 'noData', speedKmh, point: here, bearingDeg: bearing };
+    if (!profile) return this.finish(fix.t, { status: 'noData', ...base }, nav?.say);
 
     // Rule 1: stopped or walking — show the hill, say nothing.
-    if (speedKmh < MIN_SPEED_KMH) return { status: 'stopped', speedKmh, profile, point: here, bearingDeg: bearing };
+    if (!moving) return { status: 'stopped', ...base, profile };
 
-    const out: CoachOutput = { status: 'ok', speedKmh, profile, point: here, bearingDeg: bearing };
+    const out: CoachOutput = { status: 'ok', ...base, profile };
+    const gearSay = this.gearTip(fix, out, profile, speedKmh, quiet && !nav?.say);
+    return this.finish(fix.t, out, nav?.say, gearSay);
+  }
+
+  /** Puts a direction and a gear tip into one sentence, direction first, so neither talks over the other. */
+  private finish(t: number, out: CoachOutput, direction?: string, gear?: string): CoachOutput {
+    const say = [direction, gear].filter(Boolean).join(' ');
+    if (say) {
+      out.say = say;
+      this.spoke(say, t);
+    }
+    return out;
+  }
+
+  /** The gear tip for this reading, if one is due; sets out.upcoming for the dial. */
+  private gearTip(fix: Fix, out: CoachOutput, profile: ProfileSample[], speedKmh: number, hold: boolean): string | undefined {
     const { bike, speeds } = this.opts;
 
     // Coach for what's coming if it's within the warning distance, otherwise for the ground here.
@@ -154,18 +207,18 @@ export class GearCoach {
     const rec = r.change
       ? { gear: r.gear, distanceM: soon ? soon.distanceM : 0, kind: soon ? changeKind(soon.from, soon.to) : ('easier' as const) }
       : null;
-    if (!rec) return out;
+    if (!rec) return undefined;
 
     out.upcoming = rec;
-    // Rule 4: at most one instruction every 10 s, and never to the current gear.
-    if (sameGear(rec.gear, this.current)) return out;
-    if (fix.t - this.lastSayAt < MIN_GAP_MS) return out;
+    // Rule 4: at most one instruction every 10 s, never to the current gear, and not over other words.
+    if (sameGear(rec.gear, this.current)) return undefined;
+    if (fix.t - this.lastSayAt < MIN_GAP_MS || hold) return undefined;
 
     this.lastSayAt = fix.t;
     const easeOff = isFrontShift(this.current, rec.gear);
-    out.say = changePhrase(rec.kind, rec.distanceM, this.current, rec.gear, easeOff);
+    const say = changePhrase(rec.kind, rec.distanceM, this.current, rec.gear, easeOff);
     this.current = rec.gear;
-    return out;
+    return say;
   }
 
   private speedKmh(fix: Fix, prev: Accepted | null, p: GridPoint): number {
