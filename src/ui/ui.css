@@ -1478,3 +1478,29 @@ button.wide-tile {
   font-weight: 600;
   line-height: 1.25;
 }
+/* Short screens: the direction fits on one row so the gear card doesn't cover it. */
+@media (max-height: 760px) {
+  .ride-nav {
+    padding: 6px 16px;
+    gap: 10px;
+  }
+  .ride-nav-arrow {
+    width: 32px;
+    height: 32px;
+  }
+  .ride-nav-words {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .ride-nav-dist {
+    flex: none;
+    font-size: 26px;
+  }
+  .ride-nav-text {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
