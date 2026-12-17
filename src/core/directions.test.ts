@@ -14,7 +14,7 @@ function makeRoute(corners: [number, number][], legs: { name: string | null; cls
     lengthM: Math.hypot(corners[i + 1]![0] - corners[i]![0], corners[i + 1]![1] - corners[i]![1]),
   }));
   const lengthM = out.reduce((s, l) => s + l.lengthM, 0);
-  return { mode: 'fastest', points, legs: out, lengthM, timeS: 0, easyCost: 0, climbM: 0, steepestPct: 0 };
+  return { mode: 'fastest', points, legs: out, lengthM, timeS: 0, easyCost: 0, hillCost: 0, busyM: 0, climbM: 0, steepestPct: 0 };
 }
 
 describe('turnKind', () => {

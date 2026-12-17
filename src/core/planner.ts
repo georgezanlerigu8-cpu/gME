@@ -43,6 +43,36 @@ export function startGear(bike: BikeSetup, profile: ProfileSample[] | null, spee
   return bestGear(bike, targetMetresPerTurn(speeds[slopeBand(pct)]));
 }
 
+/** Extra climbing that counts as "more": smaller differences are within the height data's noise. */
+const CLIMB_SLACK_M = 10;
+/** Main-road metres saved before we call it "fewer main roads". */
+const BUSY_SLACK_M = 100;
+
+type Hills = Pick<Route, 'climbM' | 'steepestPct'>;
+
+/** True when a is noticeably hillier than b: a steeper steepest bit (as shown, rounded) or 10 m more climbing. */
+export function hillier(a: Hills, b: Hills): boolean {
+  return Math.round(a.steepestPct) > Math.round(b.steepestPct) || a.climbM > b.climbM + CLIMB_SLACK_M;
+}
+
+/**
+ * The route to offer as Easiest. Normally the one that avoids both steep hills and main roads,
+ * but if dodging main roads made it hillier than the Fastest, the hills-only route instead:
+ * for a beginner, the hills matter most.
+ */
+export function pickEasiest(fastest: Route, easiest: Route, gentlest: () => Route | null): Route {
+  return hillier(easiest, fastest) ? (gentlest() ?? easiest) : easiest;
+}
+
+/** What the Easiest route really gains over the Fastest, for its card. */
+export function easiestReasons(easy: Route, fast: Route): string[] {
+  const out: string[] = [];
+  if (Math.round(easy.steepestPct) < Math.round(fast.steepestPct)) out.push('gentler hills');
+  if (easy.climbM < fast.climbM - CLIMB_SLACK_M) out.push('less climbing');
+  if (easy.busyM < fast.busyM - BUSY_SLACK_M) out.push('fewer main roads');
+  return out;
+}
+
 export function makePlanner(roads: Roads, places: Place[], grid: ElevationGrid | null, bike: BikeSetup, home: GridPoint | null): Planner {
   const graph = buildRouteGraph(roads, grid);
   const placeList = placeItems(places);
@@ -59,8 +89,9 @@ export function makePlanner(roads: Roads, places: Place[], grid: ElevationGrid |
     search: (q) => search(items, q),
     plan(from, to, destination) {
       const fastest = findRoute(graph, from, to, 'fastest');
-      const easiest = findRoute(graph, from, to, 'easiest');
-      if (!fastest || !easiest) return null;
+      const quiet = findRoute(graph, from, to, 'easiest');
+      if (!fastest || !quiet) return null;
+      const easiest = pickEasiest(fastest, quiet, () => findRoute(graph, from, to, 'gentlest'));
       const same =
         Math.abs(fastest.lengthM - easiest.lengthM) < 1 &&
         fastest.points.length === easiest.points.length &&

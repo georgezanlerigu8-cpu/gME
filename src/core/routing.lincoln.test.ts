@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { decodeRoads, type RoadFile } from './roadData';
 import { parseElevation, type ElevationMeta } from './elevation';
 import { buildRouteGraph, findRoute } from './routing';
+import { hillier, makePlanner } from './planner';
+import { DEFAULT_BIKE } from './gears';
 import { toBNG } from './geo';
 
 // The real Lincoln road and height files the app ships with.
@@ -47,6 +49,18 @@ describe('routes across real Lincoln', () => {
       [STATION, CATHEDRAL],
     ] as const) {
       expect(findRoute(graph, a, b, 'easiest')!.steepestPct).toBeLessThan(15);
+    }
+  });
+
+  it('never offers an Easiest route that is hillier than the Fastest', () => {
+    const planner = makePlanner(roads, [], grid, DEFAULT_BIKE, null);
+    for (const [a, b] of [
+      [BRAYFORD, CATHEDRAL],
+      [STATION, CATHEDRAL],
+      [BRAYFORD, BAILGATE],
+    ] as const) {
+      const plan = planner.plan(a, b, 'there')!;
+      expect(hillier(plan.easiest.route, plan.fastest.route)).toBe(false);
     }
   });
 });

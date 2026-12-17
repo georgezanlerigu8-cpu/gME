@@ -9,14 +9,19 @@ import { profileAlong, SAMPLE_STEP_M, type ProfileSample } from './lookahead';
  * A* (a standard shortest-path search that heads towards the goal first) finds the
  * cheapest way through it. "Fastest" costs each stretch by riding time; "Easiest" makes
  * steep climbs and busy roads cost more, so it goes round them when it reasonably can.
+ * "Gentlest" weighs hills alone; the planner uses it when dodging main roads made the Easiest hillier.
  */
-export type RouteMode = 'fastest' | 'easiest';
+export type RouteMode = 'fastest' | 'easiest' | 'gentlest';
 
 /** How a bit of road costs: length, beginner riding time, how "hard" it feels, climbing and the steepest slope. */
 export interface Cost {
   lengthM: number;
   timeS: number;
   easyCost: number;
+  /** Like easyCost but for hills alone, ignoring how busy the road is. */
+  hillCost: number;
+  /** Metres on the busiest roads (A-roads and main roads). */
+  busyM: number;
   climbM: number;
   steepestPct: number;
 }
@@ -53,13 +58,29 @@ export interface Route extends Cost {
 
 const STEP_M = 25;
 
-/** Climbs cost this many times their riding time on the Easiest route. */
-function slopeFactor(pct: number): number {
-  if (pct >= 15) return 10; // the kind of hill you'd walk up
-  if (pct >= 10) return 4;
-  if (pct >= 6) return 2.2;
-  if (pct >= 3) return 1.3;
-  return 1;
+/**
+ * Climbs cost this many times their riding time on the Easiest route. It rises smoothly, so a
+ * 13% hill always counts as worse than an 11% one. 15% and up is the kind of hill you'd walk up.
+ */
+const SLOPE_KNOTS: [number, number][] = [
+  [0, 1],
+  [3, 1.3],
+  [6, 2.2],
+  [10, 4],
+  [15, 10],
+  [20, 16],
+];
+export function slopeFactor(pct: number): number {
+  if (pct <= 0) return 1;
+  for (let i = 1; i < SLOPE_KNOTS.length; i++) {
+    const [p1, f1] = SLOPE_KNOTS[i]!;
+    if (pct <= p1) {
+      const [p0, f0] = SLOPE_KNOTS[i - 1]!;
+      return f0 + ((pct - p0) / (p1 - p0)) * (f1 - f0);
+    }
+  }
+  const [pl, fl] = SLOPE_KNOTS[SLOPE_KNOTS.length - 1]!;
+  return fl + (pct - pl) * 1.2;
 }
 
 /**
@@ -75,6 +96,8 @@ function roadFactor(cls: number, flags: number): number {
 }
 /** The lowest roadFactor × slopeFactor can go, for the A* estimate. */
 const MIN_EASY_FACTOR = 0.8;
+/** Easiest and Gentlest never cost less than riding time × this, for the A* estimate. */
+const minFactor = (mode: RouteMode) => (mode === 'easiest' ? MIN_EASY_FACTOR : 1);
 
 function surfaceFactor(flags: number): number {
   return flags & FLAG.unpaved ? 1.25 : flags & FLAG.rough ? 1.15 : 1;
@@ -106,7 +129,8 @@ export function lineCost(points: GridPoint[], grid: ElevationGrid | null, cls: n
   const hs = pts.map((p) => (grid ? heightAt(grid, p) : null));
   const rf = roadFactor(cls, flags);
   const sf = surfaceFactor(flags);
-  const c: Cost = { lengthM: 0, timeS: 0, easyCost: 0, climbM: 0, steepestPct: 0 };
+  const busy = cls === CLASS.major;
+  const c: Cost = { lengthM: 0, timeS: 0, easyCost: 0, hillCost: 0, busyM: 0, climbM: 0, steepestPct: 0 };
   for (let i = 1; i < pts.length; i++) {
     const len = gridDistance(pts[i - 1]!, pts[i]!);
     if (len === 0) continue;
@@ -118,7 +142,10 @@ export function lineCost(points: GridPoint[], grid: ElevationGrid | null, cls: n
     const t = (len / (BEGINNER_SPEEDS_KMH[slopeBand(pct)] / 3.6)) * sf;
     c.lengthM += len;
     c.timeS += t;
-    c.easyCost += t * rf * slopeFactor(pct);
+    const hf = slopeFactor(pct);
+    c.easyCost += t * rf * hf;
+    c.hillCost += t * hf;
+    if (busy) c.busyM += len;
     if (rise > 0) c.climbM += rise;
     c.steepestPct = Math.max(c.steepestPct, pct);
   }
@@ -227,7 +254,7 @@ export function findRoute(g: RouteGraph, from: GridPoint, to: GridPoint, mode: R
   const N = roads.nodes.length;
   const START = N;
   const GOAL = N + 1;
-  const cost = (c: Cost) => (mode === 'fastest' ? c.timeS : c.easyCost);
+  const cost = (c: Cost) => (mode === 'fastest' ? c.timeS : mode === 'easiest' ? c.easyCost : c.hillCost);
   const arc = (toNode: number, edge: number, forward: boolean, points: GridPoint[]): Arc => {
     const e = roads.edges[edge]!;
     return { to: toNode, edge, forward, points, ...lineCost(points, grid, e.cls, e.flags) };
@@ -259,7 +286,7 @@ export function findRoute(g: RouteGraph, from: GridPoint, to: GridPoint, mode: R
   const h = (node: number) => {
     const p = node === START ? s.at : node === GOAL ? t.at : roads.nodes[node]!;
     const d = gridDistance(p, t.at) / maxSpeed;
-    return mode === 'fastest' ? d : d * MIN_EASY_FACTOR;
+    return d * minFactor(mode);
   };
   const best = new Map<number, number>([[START, 0]]);
   const came = new Map<number, { prev: number; arc: Arc }>();
@@ -287,7 +314,7 @@ export function findRoute(g: RouteGraph, from: GridPoint, to: GridPoint, mode: R
   for (let n = GOAL; n !== START; n = came.get(n)!.prev) arcs.unshift(came.get(n)!.arc);
   const points: GridPoint[] = [];
   const legs: RouteLeg[] = [];
-  const total: Cost = { lengthM: 0, timeS: 0, easyCost: 0, climbM: 0, steepestPct: 0 };
+  const total: Cost = { lengthM: 0, timeS: 0, easyCost: 0, hillCost: 0, busyM: 0, climbM: 0, steepestPct: 0 };
   for (const a of arcs) {
     const e = roads.edges[a.edge]!;
     const pts = a.points ?? (a.forward ? e.points : [...e.points].reverse());
@@ -303,6 +330,8 @@ export function findRoute(g: RouteGraph, from: GridPoint, to: GridPoint, mode: R
     total.lengthM += a.lengthM;
     total.timeS += a.timeS;
     total.easyCost += a.easyCost;
+    total.hillCost += a.hillCost;
+    total.busyM += a.busyM;
     total.climbM += a.climbM;
     total.steepestPct = Math.max(total.steepestPct, a.steepestPct);
   }
