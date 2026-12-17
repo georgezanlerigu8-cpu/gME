@@ -1,4 +1,4 @@
-# Builds the Lincoln road map from OpenStreetMap and commits it to the branch.
+# Builds the Lincoln road map and place names from OpenStreetMap and commits it to the branch.
 # Runs here because the OpenStreetMap download site can't be reached from the build sandbox.
 # Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL).
 name: Map data
@@ -11,6 +11,9 @@ on:
       - scripts/buildRoads.ts
       - scripts/roadsLib.ts
       - src/core/roadData.ts
+      - scripts/buildPlaces.ts
+      - scripts/placesLib.ts
+      - src/core/placeData.ts
       - .github/workflows/map-data.yml
 
 permissions:
@@ -51,15 +54,25 @@ jobs:
             nwr/leisure=park,nature_reserve,common \
             -o data-raw/areas.osm.pbf -O
           osmium export data-raw/areas.osm.pbf -f geojsonseq -o data-raw/areas.geojsonseq -O
+      - name: Pick out named places for search
+        run: |
+          osmium tags-filter data-raw/lincoln.osm.pbf \
+            nwr/amenity nwr/leisure nwr/tourism nwr/historic nwr/shop nwr/place \
+            nwr/railway=station,halt nwr/natural=water \
+            -o data-raw/poi-all.osm.pbf -O
+          osmium tags-filter data-raw/poi-all.osm.pbf nwr/name -o data-raw/poi.osm.pbf -O
+          osmium export data-raw/poi.osm.pbf -f geojsonseq -o data-raw/places.geojsonseq -O
       - name: Build and check the road file
         run: node --experimental-strip-types --no-warnings scripts/buildRoads.ts data-raw/highways.opl data-raw/areas.geojsonseq public/data/roads.json
+      - name: Build and check the place file
+        run: node --experimental-strip-types --no-warnings scripts/buildPlaces.ts data-raw/places.geojsonseq public/data/places.json
       - run: npm test
-      - name: Commit the road file
+      - name: Commit the map files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/roads.json
-          if git diff --cached --quiet; then echo "Road data unchanged"; exit 0; fi
-          git commit -m "Update Lincoln road data from OpenStreetMap"
+          git add public/data/roads.json public/data/places.json
+          if git diff --cached --quiet; then echo "Map data unchanged"; exit 0; fi
+          git commit -m "Update Lincoln road and place data from OpenStreetMap"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
