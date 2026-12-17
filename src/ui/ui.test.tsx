@@ -25,6 +25,7 @@ const baseView: RideView = {
   elapsedS: 0,
   distanceM: 0,
   climbM: 0,
+  route: null,
 };
 
 describe('ride banners', () => {
@@ -59,6 +60,28 @@ describe('ride banners', () => {
 
 describe('ride screen with map', () => {
   const props = { bike: DEFAULT_BIKE, grid: null, onGear: vi.fn(), onEnd: vi.fn(), renderMap: noMap };
+
+  it('shows the next direction on a planned route', () => {
+    const route = { destination: 'Lincoln Cathedral', next: 'Turn left onto Pottergate', nextKind: 'left' as const, distanceM: 124, offRoute: false, arrived: false };
+    render(<ActiveRide view={{ ...baseView, route }} {...props} />);
+    const nav = screen.getByRole('region', { name: 'Directions' });
+    expect(nav.textContent).toMatch(/120 m/);
+    expect(nav.textContent).toMatch(/Turn left onto Pottergate/);
+  });
+
+  it('says when you are off the route, and when you have arrived', () => {
+    const route = { destination: 'Lincoln Cathedral', next: null, nextKind: null, distanceM: null, offRoute: true, arrived: false };
+    const { unmount } = render(<ActiveRide view={{ ...baseView, route }} {...props} />);
+    expect(screen.getByText(/Off the route/)).toBeTruthy();
+    unmount();
+    render(<ActiveRide view={{ ...baseView, route: { ...route, offRoute: false, arrived: true } }} {...props} />);
+    expect(screen.getByText(/You've arrived at Lincoln Cathedral/)).toBeTruthy();
+  });
+
+  it('shows no directions on a free ride', () => {
+    render(<ActiveRide view={baseView} {...props} />);
+    expect(screen.queryByRole('region', { name: 'Directions' })).toBeNull();
+  });
 
   it('puts the map behind a gear card showing the gear as "L2 · R4"', () => {
     render(<ActiveRide view={baseView} {...props} />);

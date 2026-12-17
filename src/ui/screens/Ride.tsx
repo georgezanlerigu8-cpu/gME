@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ElevationGrid } from '../../core/elevation';
 import type { BikeSetup } from '../../core/gears';
 import type { RideRecord } from '../../core/appData';
-import type { RideView } from '../rideSession';
+import type { RideView, RouteView } from '../rideSession';
+import type { StepKind } from '../../core/directions';
+import { NOW_THRESHOLD_M, roundToTen } from '../../core/phrases';
 import { rideBanners, rideStatusLine } from '../rideBanners';
 import { Banner } from '../components/Banner';
 import { RideMap, type RideMapProps } from '../components/RideMap';
@@ -128,6 +130,53 @@ function FindingGps() {
   );
 }
 
+const TURN_ANGLE: Partial<Record<StepKind, number>> = {
+  straight: 0,
+  depart: 0,
+  slightLeft: -45,
+  left: -90,
+  sharpLeft: -135,
+  slightRight: 45,
+  right: 90,
+  sharpRight: 135,
+};
+
+/** "Now" under 30 m, then to the nearest 10 m, then km. */
+export function navDistance(m: number): string {
+  if (m < NOW_THRESHOLD_M) return 'Now';
+  if (m < 1000) return `${roundToTen(m)} m`;
+  return `${(m / 1000).toFixed(1)} km`;
+}
+
+/** The next direction on a planned route, at the top of the ride screen. */
+function RouteNav({ route }: { route: RouteView }) {
+  let big: string | null = null;
+  let text: string;
+  let angle: number | null = null;
+  if (route.arrived) text = `You've arrived at ${route.destination}`;
+  else if (route.offRoute) text = 'Off the route. Looking for a new way…';
+  else if (route.next) {
+    big = route.distanceM === null ? null : navDistance(route.distanceM);
+    text = route.next;
+    angle = route.nextKind ? (TURN_ANGLE[route.nextKind] ?? null) : null;
+  } else text = `Riding to ${route.destination}`;
+  return (
+    <section class={`ink ride-nav${route.offRoute ? ' off' : ''}`} aria-label="Directions">
+      {angle !== null && (
+        <svg class="ride-nav-arrow" viewBox="-12 -12 24 24" aria-hidden="true">
+          <g transform={`rotate(${angle})`}>
+            <path d="M0 9 V-7 M-6 -1 L0 -7 L6 -1" />
+          </g>
+        </svg>
+      )}
+      <span class="ride-nav-words">
+        {big && <span class="ride-nav-dist num">{big}</span>}
+        <span class="ride-nav-text">{text}</span>
+      </span>
+    </section>
+  );
+}
+
 export function ActiveRide({ view, bike, grid, batterySaver = false, onGear, onEnd, renderMap = realMap }: ActiveProps) {
   const [sheet, setSheet] = useState(false);
   const card = useRef<HTMLElement>(null);
@@ -168,6 +217,7 @@ export function ActiveRide({ view, bike, grid, batterySaver = false, onGear, onE
             <span>{(view.distanceM / 1000).toFixed(1)} km</span>
           </div>
         </div>
+        {view.route && <RouteNav route={view.route} />}
       </div>
       {finding && <FindingGps />}
 

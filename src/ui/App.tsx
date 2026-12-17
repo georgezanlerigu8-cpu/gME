@@ -10,17 +10,17 @@ import { type RoadIndex, indexRoads } from '../core/roadFollow';
 import { Speaker } from '../platform/speech';
 import { ScreenKeeper } from '../platform/wakeLock';
 import { watchGps } from '../platform/gps';
-import { RideSession, type RideView } from './rideSession';
+import { RideSession, type RidePlan, type RideView } from './rideSession';
 import { HomeIcon, RideIcon, RidesIcon, SpotsIcon, MeIcon } from '../design/icons';
 import { Home } from './screens/Home';
 import { ActiveRide, RideDone, RideReady } from './screens/Ride';
 import { ComingSoon } from './screens/ComingSoon';
 import { Me } from './screens/Me';
 import { Plan } from './screens/Plan';
-import { makePlanner, type RouteOption } from '../core/planner';
+import { makePlanner, type Planner, type RouteOption } from '../core/planner';
 import { loadPlaces } from '../platform/placesData';
 import { currentPosition } from '../platform/gps';
-import { toBNG } from '../core/geo';
+import { toBNG, type GridPoint } from '../core/geo';
 
 type Tab = 'home' | 'ride' | 'rides' | 'spots' | 'me';
 
@@ -48,6 +48,8 @@ export function App() {
   const [finished, setFinished] = useState<RideRecord | null>(null);
   // The route planner is open over the Home screen.
   const [planning, setPlanning] = useState(false);
+  // The planner in use, kept for finding a new way mid-ride.
+  const planner = useRef<Planner | null>(null);
   const session = useRef<RideSession | null>(null);
   // Lincoln's roads, ready for snapping to the road. Without them the coach looks straight ahead.
   const roads = useRef<RoadIndex | null>(null);
@@ -67,13 +69,14 @@ export function App() {
   };
 
   // Runs inside the tap handler so iOS lets the app speak.
-  const startRide = () => {
+  const startRide = (plan: RidePlan | null = null) => {
     const s = new RideSession(
       { speaker: new Speaker(), keeper: new ScreenKeeper(), watch: (f, e) => watchGps(f, e), now: () => Date.now() },
       grid,
       data.bike,
       BEGINNER_SPEEDS_KMH,
       roads.current,
+      plan,
     );
     s.onChange = setView;
     session.current = s;
@@ -99,16 +102,21 @@ export function App() {
   const loadPlanner = async () => {
     const [r, places] = await Promise.all([loadRoads(), loadPlaces()]);
     const home = data.home ? toBNG(data.home.lat, data.home.lon) : null;
-    return makePlanner(r, places, grid, data.bike, home);
+    const p = makePlanner(r, places, grid, data.bike, home);
+    planner.current = p;
+    return p;
   };
   const locate = async () => {
     const p = await currentPosition();
     return toBNG(p.lat, p.lon);
   };
-  // Riding a planned route arrives in the next step; for now it starts the coach as a free ride.
-  const startPlanned = (_option: RouteOption, _destination: string) => {
+  const startPlanned = (option: RouteOption, destination: string) => {
+    const to = option.route.points[option.route.points.length - 1]!;
+    const which = option.route.mode === 'fastest' ? 'fastest' : 'easiest';
+    // Off the route: plan again from where you are, the same kind of route (Fastest or Easiest).
+    const replan = (from: GridPoint) => planner.current?.plan(from, to, destination)?.[which] ?? null;
     setPlanning(false);
-    startRide();
+    startRide({ option, destination, replan });
   };
 
   const riding = view !== null;
@@ -132,7 +140,7 @@ export function App() {
           <Home
             data={data}
             now={new Date()}
-            onStartRide={startRide}
+            onStartRide={() => startRide()}
             onOpenMe={() => setTab('me')}
             onPlan={() => setPlanning(true)}
             onChange={update}
@@ -151,7 +159,7 @@ export function App() {
         ) : finished ? (
           <RideDone ride={finished} onDone={() => { setFinished(null); setTab('home'); }} />
         ) : (
-          <RideReady onStart={startRide} hillDataReady={grid !== null} />
+          <RideReady onStart={() => startRide()} hillDataReady={grid !== null} />
         ))}
       {tab === 'rides' && (
         <ComingSoon
