@@ -163,8 +163,8 @@ export class GearCoach {
 
     this.lastSayAt = fix.t;
     const easeOff = isFrontShift(this.current, rec.gear);
+    out.say = changePhrase(rec.kind, rec.distanceM, this.current, rec.gear, easeOff);
     this.current = rec.gear;
-    out.say = changePhrase(rec.kind, rec.distanceM, rec.gear, easeOff);
     return out;
   }
 
